@@ -1,0 +1,387 @@
+'use client'
+import React from 'react';
+import { useSession, signIn } from "next-auth/react"
+import { useState, useEffect } from 'react'
+import Image from 'next/image'
+import moment from 'moment'
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+// Importing necessary icons from lucide-react
+import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, CalendarPlus, CalendarX2 } from 'lucide-react';
+import GenerateReport from '@/components/generateReport';
+import { useHospCode } from '@/app/lib/hooks/useHospCode';
+
+// --- NEW: Import the uploader component ---
+import DocumentUploader from '@/components/DocumentUploader'; // Adjust the path if needed
+
+// --- Appointment Status Component (Unchanged) ---
+const AppointmentStatus = ({ status }) => {
+    const steps = ['Not Approved', 'Approved', 'ALLDONE'];
+    const isCanceled = status === 'CANCELED';
+    let currentIndex = steps.indexOf(status);
+
+    if (isCanceled) {
+        currentIndex = -1; 
+    }
+
+    const statusConfig = {
+        'Not Approved': { icon: <FileClock className="w-5 h-5" />, text: "Pending doctor's approval." },
+        'Approved': { icon: <Calendar className="w-5 h-5" />, text: "Your appointment is confirmed." },
+        'ALLDONE': { icon: <Check className="w-5 h-5" />, text: "Appointment completed." },
+        'CANCELED': { icon: <Ban className="w-5 h-5" />, text: "This appointment has been canceled." }
+    };
+
+    const currentStatusInfo = statusConfig[status];
+
+    return (
+        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
+            <h2 className="text-lg font-bold mb-4">Appointment Status</h2>
+            <div className="relative flex items-center justify-between w-full mb-4">
+                <div className="absolute left-0 top-1/2 w-full h-1 bg-gray-200 transform -translate-y-1/2"></div>
+                {steps.map((step, index) => {
+                    const isCompleted = !isCanceled && index < currentIndex;
+                    const isCurrent = !isCanceled && index === currentIndex;
+                    
+                    let bgColor = 'bg-gray-300';
+                    if (isCompleted) bgColor = 'bg-green-500';
+                    if (isCurrent) bgColor = 'bg-blue-500';
+
+                    return (
+                        <div key={step} className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center ${bgColor}`}>
+                           <div className="w-3 h-3 bg-white rounded-full"></div>
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="flex justify-between text-xs text-gray-500 mb-6">
+                {steps.map(step => <span key={step} className="w-1/3 text-center">{step}</span>)}
+            </div>
+            
+            {currentStatusInfo && (
+                <div className={`flex items-center gap-3 p-4 rounded-lg ${isCanceled ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
+                    {currentStatusInfo.icon}
+                    <p className="font-medium">{currentStatusInfo.text}</p>
+                </div>
+            )}
+        </div>
+    );
+};
+
+// --- Action Buttons Component (Unchanged) ---
+const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patientDates }) => {
+    const { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate } = handlers;
+    
+    return (
+        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
+             <h2 className="text-lg font-bold mb-4">Actions</h2>
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+                <Link href={`/editCustByDoct/${email}`} className="flex-1 sm:flex-none">
+                    <button className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gray-100 text-gray-800 font-semibold hover:bg-gray-200 transition-colors">
+                        <Pencil size={16} /> Edit Profile
+                    </button>
+                </Link>
+
+                {status === 'Approved' && (
+                    <button onClick={PostCancleStatus} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-100 text-red-700 font-semibold hover:bg-red-200 transition-colors">
+                        <XCircle size={16} /> Cancel Appointment
+                    </button>
+                )}
+                
+                {(status === 'Approved' || status === 'CANCELED' || status === 'Not Approved') && (
+                    <div className="w-full sm:w-auto flex-1 sm:flex-none flex flex-col gap-2">
+                         <button onClick={PostPatientDate} className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-100 text-blue-700 font-semibold hover:bg-blue-200 transition-colors">
+                            <CalendarPlus size={16} /> Request Reschedule
+                        </button>
+                        <input type="date" onChange={handlePtDate} value={patientDate} className="w-full px-4 py-2 rounded-lg bg-gray-100 border-gray-300 border"/>
+                    </div>
+                )}
+                
+                {patientDates?.length > 0 && (
+                       <button onClick={clearPatientDates} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-100 text-red-700 font-semibold hover:bg-red-200 transition-colors">
+                            <CalendarX2 size={16} /> Clear Preferred Dates
+                       </button>
+                )}
+
+                {status === 'ALLDONE' && (
+                       <button onClick={PostPatientDate} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-green-100 text-green-700 font-semibold hover:bg-green-200 transition-colors">
+                            <History size={16} /> Book Follow-up
+                       </button>
+                )}
+
+                {latestPrescriptionPdf && (
+                       <a href={latestPrescriptionPdf} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200 transition-colors">
+                            <Download size={16} /> View Prescription
+                       </a>
+                )}
+            </div>
+        </div>
+    );
+};
+
+// --- Main Dashboard Component ---
+const Dashboard = () => {
+    const { data: session, status } = useSession();
+    const { hospCode, isLoading: hospCodeLoading } = useHospCode();
+    const router = useRouter(); 
+    const params = useParams();
+    const Pemail = params.patientEmail;
+
+    const [patientInfo, setPatientInfo] = useState(null);
+    const [age, setAge] = useState("");
+    const [patientDate, setPatientdate] = useState("");
+    const [doctorInfo, setDoctorInfo] = useState(null);
+    
+    // --- MODIFIED: getPatientByGmail is now wrapped in useCallback for stability ---
+    const getPatientByGmail = React.useCallback(async () => {
+        if (!Pemail || !hospCode) return;
+        try {
+            const patientRes = await fetch(`/api/${hospCode}/${Pemail}`);
+            const patientData = await patientRes.json();
+            if (patientData.customer) {
+                setPatientInfo({
+                    ...patientData.customer,
+                    notRegistered: false,
+                    patientDates: patientData.customer.PatientDate || [],
+                    prescriptionPDF: patientData.customer.prescriptionPDF || [],
+                    // --- NEW: Ensure documents array exists ---
+                    documents: patientData.customer.documents || [] 
+                });
+                if (patientData.customer.patientDR) {
+                    const doctorRes = await fetch(`/api/get-single-dr/${hospCode}/${patientData.customer.patientDR}`);
+                    const doctorData = await doctorRes.json();
+                    setDoctorInfo(doctorData.data || null);
+                }
+            } else {
+                setPatientInfo({ notRegistered: true });
+                setDoctorInfo(null);
+            }
+        } catch (error) {
+            console.error("Error fetching patient data:", error);
+        }
+    }, [Pemail, hospCode]);
+
+    // Hospital selection check
+    useEffect(() => {
+        if (status === 'loading' || hospCodeLoading) return;
+        if (!hospCode && status === 'authenticated') {
+            router.push('/hospitals');
+        }
+    }, [hospCode, hospCodeLoading, status, router]);
+
+    // Authorization useEffect
+    useEffect(() => {
+        if (status === 'loading' || !Pemail || hospCodeLoading) return;
+        const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician';
+        if (status === 'unauthenticated' || !isAuthorized) {
+            router.push('/');
+            return;
+        }
+        if (hospCode) {
+            getPatientByGmail();
+        }
+    }, [session, status, Pemail, hospCode, hospCodeLoading, router, getPatientByGmail]);
+
+    // Other handlers
+    const handlePtDate = (e) => { setPatientdate(e.target.value); }
+
+    const PostPatientDate = async () => {
+        try {
+            const res = await fetch(`/api/PatientDate/${hospCode}/${Pemail}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ PatientDate: patientDate })
+            });
+            const details = await res.json();
+            const { message, error } = details;
+            if (error) { alert(error); } else { alert(message); }
+            setPatientdate("");
+            getPatientByGmail();
+        } catch (error) {
+            console.error("Error posting patient date:", error);
+        }
+    }
+    
+    const clearPatientDates = async () => {
+        try {
+            const res = await fetch(`/api/PatientDate/${hospCode}/${Pemail}`, {
+                method: 'DELETE',
+            });
+            const data = await res.json();
+            const { message, error } = data;
+            if (error) { alert(error); } else { alert(message); }
+            getPatientByGmail();
+        } catch (error) {
+            console.error("Error clearing patient dates:", error);
+        }
+    }
+
+    const PostCancleStatus = async () => {
+        try {
+            const res = await fetch(`/api/cancleAppointment/${hospCode}/${Pemail}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify()
+            });
+            const details = await res.json();
+            const { message, error } = details;
+            if (error) { alert(error); } else { alert(message); }
+            getPatientByGmail();
+        } catch (error) {
+            console.error("Error posting cancel status:", error);
+        }
+    }
+
+    useEffect(() => {
+        if (patientInfo?.dob) {
+            const Bday = new Date(moment(patientInfo.dob).format('YYYY MM DD'));
+            const today = new Date();
+            let calculatedAge = today.getFullYear() - Bday.getFullYear();
+            const monthDiff = today.getMonth() - Bday.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < Bday.getDate())) {
+                calculatedAge--;
+            }
+            setAge(calculatedAge);
+        }
+    }, [patientInfo?.dob]);
+
+    // --- Conditional Rendering Gates ---
+    if (status === "loading" || hospCodeLoading || !patientInfo) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
+                    <p>Verifying access and loading patient data...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!hospCode) {
+        return null; // Will redirect via useEffect
+    }
+    
+    const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician';
+    if (status === "authenticated" && isAuthorized) {
+        const latestPrescriptionPdf = patientInfo.prescriptionPDF?.length > 0 ? patientInfo.prescriptionPDF.at(-1) : null;
+        const actionHandlers = { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate };
+
+        return (
+            <div className="min-h-screen bg-gray-50 font-sans">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        {/* Left Column (Patient Info) */}
+                        <div className="lg:col-span-4 space-y-6">
+                             <div className="bg-white rounded-xl p-6 shadow-sm text-center">
+                                {patientInfo.profilePicture ? (
+                                    <>
+                                        <Image src={patientInfo.profilePicture} alt={patientInfo.name || 'Patient'} width={128} height={128} className="rounded-full object-cover mx-auto"/>
+                                        <h2 className="mt-4 text-xl font-bold text-gray-900">{patientInfo.name}</h2>
+                                        <p className="text-sm text-gray-600">Age: {age} &bull; Gender: {patientInfo.gender}</p>
+                                    </>
+                                ) : (<div className="text-gray-500">Loading profile...</div>)}
+                            </div>
+                            <div className="bg-white rounded-xl p-6 shadow-sm">
+                                <h3 className="text-lg font-bold mb-4">Patient Details</h3>
+                                <div className="space-y-2 text-sm text-gray-700 break-words">
+                                    <p><strong>Email:</strong> {patientInfo.email}</p>
+                                    <p><strong>Phone:</strong> {patientInfo.phone}</p>
+                                    <p><strong>Address:</strong> {`${patientInfo.localaddress || ''}, ${patientInfo.city || ''}, ${patientInfo.state || ''}`}</p>
+                                    <p><strong>Allergy:</strong> {patientInfo.allergy || 'None'}</p>
+                                    <p><strong>Assigned Doctor:</strong> {doctorInfo?.name || 'N/A'}</p>
+                                    {patientInfo.patientDates?.length > 0 && (
+                                        <div>
+                                            <strong>Preferred Reschedule Dates:</strong>
+                                            <ul className="list-disc list-inside ml-2">
+                                                {patientInfo.patientDates.map((date, index) => (
+                                                    <li key={index}>{moment(date).format('DD MMM YYYY')}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {/* Right Column (Appointments, Actions, etc.) */}
+                        <div className="lg:col-span-8 space-y-6">
+                            {patientInfo.appointmentStatus ? (
+                                <>
+                                    {patientInfo.appointmentStatus === 'Approved' && patientInfo.Pdate?.length > 0 && (
+                                        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
+                                            <h2 className="text-lg font-bold mb-4">Confirmed Appointment</h2>
+                                            <div className="flex items-center gap-4 bg-green-50 p-4 rounded-lg">
+                                                <Calendar className="w-8 h-8 text-green-600 flex-shrink-0" />
+                                                <div>
+                                                    <p className="font-bold text-gray-800">
+                                                        {moment(patientInfo.Pdate.at(-1)).format('dddd, MMMM Do YYYY')}
+                                                    </p>
+                                                    <p className="text-gray-600">
+                                                        At {patientInfo.Ptime?.at(-1)} with Dr. {doctorInfo?.name || '...'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <AppointmentStatus status={patientInfo.appointmentStatus} />
+                                    <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
+                                </>
+                            ) : (<div className="bg-white rounded-xl p-6 shadow-sm text-center text-gray-500">Loading appointment details...</div>)}
+                            
+                            {/* --- NEW: Add the DocumentUploader component here --- */}
+                            <DocumentUploader 
+                                patientEmail={Pemail}
+                                hospCode={hospCode}
+                                existingDocuments={patientInfo.documents}
+                                onUploadSuccess={getPatientByGmail}
+                            />
+
+                            <GenerateReport 
+                                patientInfo={patientInfo} 
+                                isProcessing={false}
+                            />
+
+                            {/* Existing Prescriptions section */}
+                            {patientInfo.Prescription?.length > 0 && (
+                                <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
+                                    <h2 className="text-lg font-bold mb-4 text-gray-900">All Prescriptions</h2>
+                                    <div className="space-y-6">
+                                        {patientInfo.Prescription.map((table, tableIndex) => (
+                                            <div key={tableIndex} className="border-t pt-4">
+                                                <h3 className="text-md font-bold mb-3 text-gray-800">Prescription Set {patientInfo.Prescription.length - tableIndex}</h3>
+                                                <div className="overflow-x-auto">
+                                                    <table className="min-w-full divide-y divide-gray-200">
+                                                        <thead className="bg-gray-50">
+                                                            <tr>
+                                                                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Medicine</th>
+                                                                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Dose</th>
+                                                                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Frequency</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="bg-white divide-y divide-gray-200">
+                                                            {Array.isArray(table) && table.map((item, itemIndex) => (
+                                                                <tr key={itemIndex}>
+                                                                    <td className="px-4 py-3 text-sm text-gray-900">{item.medicine}</td>
+                                                                    <td className="px-4 py-3 text-sm text-gray-500">{item.dose}</td>
+                                                                    <td className="px-4 py-3 text-sm text-gray-500">{item.frequency}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+    
+    return null; // For unauthorized users
+};
+
+export default Dashboard;
