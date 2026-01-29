@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'; // ADDED
 import { useRouter } from 'next/navigation'; // ADDED
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import Link from 'next/link';
 
 export default function HospitalSearch() {
     const { data: session, update } = useSession(); // ADDED
@@ -516,6 +517,17 @@ const handleSelectHospital = async (hospital) => {
                         >
                             📋 All
                         </button>
+
+                      <Link href={"https://www.time-matters.app"}>    <button
+                            
+                            className={`px-6 py-3 rounded-xl font-semibold transition-all ${
+                                activeTab === 'all'
+                                    ? 'bg-gradient-to-r from-emerald-600 to-green-600 text-white shadow-lg'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                            Register Hospital
+                        </button> </Link>
                     </div>
 
                     {/* Search Forms */}
