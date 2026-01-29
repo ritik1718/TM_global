@@ -518,7 +518,7 @@ const handleSelectHospital = async (hospital) => {
                             📋 All
                         </button>
 
-                      <Link href={"https://www.time-matters.app"}>    <button
+                      <Link href={"https://www.register.time-matters.app"}>    <button
                             
                             className={`px-6 py-3 rounded-xl font-semibold transition-all ${
                                 activeTab === 'all'
