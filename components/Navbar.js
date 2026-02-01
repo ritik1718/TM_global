@@ -10,7 +10,7 @@ function Navbar() {
     const { data: session } = useSession();
     const { hospCode } = useHospCode();  // ✅ Fixed: hospCode (not hospcode)
     const [menuOpen, setMenuOpen] = useState(false);
-    
+
     const [hospitalInfo, setHospitalInfo] = useState({
         logoUrl: null,
         name: null,
@@ -112,23 +112,23 @@ function Navbar() {
                 // If no hospCode, use defaults
                 if (!hospCode) {
                     console.log("HospCode is not defined, using defaults.");
-                    setHospitalInfo({ 
-                        logoUrl: '/LOGO Original.png', 
-                        name: 'HealthCareHub', 
-                        loading: false 
+                    setHospitalInfo({
+                        logoUrl: '/LOGO Original.png',
+                        name: 'HealthCareHub',
+                        loading: false
                     });
                     return;
                 }
 
                 // Fetch hospital data using hospCode
                 const res = await fetch(`/api/get-logo-name/${hospCode}`);
-                
+
                 if (!res.ok) {
                     throw new Error('Failed to fetch hospital data');
                 }
-                
+
                 const data = await res.json();
-                
+
                 setHospitalInfo({
                     logoUrl: data.logo?.url || '/LOGO Original.png',
                     name: data.Hospitalname || 'HealthCareHub',
@@ -158,6 +158,135 @@ function Navbar() {
         return configs.guestConfig;
     }, [session, configs]);
 
+    // Minimal navbar for when no hospital is selected (matches hospitals page design)
+    if (!hospCode) {
+        return (
+            <header className="bg-white border-b border-gray-100">
+                <div className="max-w-6xl mx-auto px-4 py-4">
+                    <div className="flex items-center justify-between">
+                        {/* Logo */}
+                        <Link href="/" className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-lg flex items-center justify-center">
+                                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                </svg>
+                            </div>
+                            <span className="text-xl font-bold text-gray-900">Time Matters</span>
+                        </Link>
+
+                        {/* Desktop Nav */}
+                        <nav className="hidden md:flex items-center gap-6">
+                            <Link href="/" className="text-sm font-medium text-gray-600 hover:text-green-600 transition-colors">
+                                Home
+                            </Link>
+                            <Link href="/hospitals" className="text-sm font-medium text-green-600 hover:text-green-700 transition-colors">
+                                Find Hospital
+                            </Link>
+                            <Link
+                                href="https://www.register.time-matters.app"
+                                className="text-sm font-medium text-gray-600 hover:text-green-600 transition-colors"
+                            >
+                                Register Hospital
+                            </Link>
+                        </nav>
+
+                        {/* Auth Button */}
+                        <div className="flex items-center gap-3">
+                            {!session ? (
+                                <button
+                                    onClick={() => signIn("google")}
+                                    className="hidden md:flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg font-medium text-sm transition-colors"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                                    </svg>
+                                    Sign In
+                                </button>
+                            ) : (
+                                <div className="hidden md:flex items-center gap-3">
+                                    <button
+                                        onClick={() => signOut("google")}
+                                        className="text-sm font-medium text-gray-600 hover:text-green-600 transition-colors"
+                                    >
+                                        Sign Out
+                                    </button>
+                                    {session.user.image && (
+                                        <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-green-500 ring-offset-1">
+                                            <Image
+                                                src={session.user.image}
+                                                alt={session.user.name || 'User'}
+                                                width={36}
+                                                height={36}
+                                                className="w-full h-full object-cover"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Mobile Menu Toggle */}
+                            <button
+                                className="md:hidden p-2 text-gray-600 hover:text-green-600 rounded-lg hover:bg-gray-50 transition-colors"
+                                onClick={() => setMenuOpen(!menuOpen)}
+                            >
+                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={menuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Mobile Menu */}
+                    {menuOpen && (
+                        <div className="md:hidden mt-4 pt-4 border-t border-gray-100">
+                            <nav className="flex flex-col gap-3">
+                                <Link
+                                    href="/"
+                                    className="text-sm font-medium text-gray-600 hover:text-green-600 py-2"
+                                    onClick={() => setMenuOpen(false)}
+                                >
+                                    Home
+                                </Link>
+                                <Link
+                                    href="/hospitals"
+                                    className="text-sm font-medium text-green-600 py-2"
+                                    onClick={() => setMenuOpen(false)}
+                                >
+                                    Find Hospital
+                                </Link>
+                                <Link
+                                    href="https://www.register.time-matters.app"
+                                    className="text-sm font-medium text-gray-600 hover:text-green-600 py-2"
+                                    onClick={() => setMenuOpen(false)}
+                                >
+                                    Register Hospital
+                                </Link>
+                                <div className="pt-3 border-t border-gray-100">
+                                    {!session ? (
+                                        <button
+                                            onClick={() => { signIn("google"); setMenuOpen(false); }}
+                                            className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-lg font-medium text-sm transition-colors"
+                                        >
+                                            Sign In
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={() => { signOut("google"); setMenuOpen(false); }}
+                                            className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg font-medium text-sm transition-colors"
+                                        >
+                                            Sign Out
+                                        </button>
+                                    )}
+                                </div>
+                            </nav>
+                        </div>
+                    )}
+                </div>
+            </header>
+        );
+    }
+
+    // Full navbar when hospital is selected
     return (
         <>
             <header className={`sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md shadow-sm border-b-2 ${theme.border}`}>
@@ -273,7 +402,7 @@ function Navbar() {
                                 {link.label}
                             </Link>
                         ))}
-                        
+
                         <div className='border-t pt-6 mt-auto'>
                             {!session ? (
                                 <button
@@ -299,3 +428,4 @@ function Navbar() {
 }
 
 export default Navbar;
+

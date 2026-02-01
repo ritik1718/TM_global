@@ -12,29 +12,32 @@ const PatientQrCodes = () => {
   const { data: session, status } = useSession();
   const { hospCode, isLoading: hospCodeLoading } = useHospCode();
   const router = useRouter();
-  
+
   const [origin, setOrigin] = useState('');
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
 
   const allowedRoles = ['admin', 'doctor', 'technician', 'receptionist'];
 
-  const rolePaths = [
-    { 
-      role: 'Patient Registration', 
-      path: '/Register', 
+  // Generate dynamic paths with hospCode embedded
+  const getRolePaths = () => [
+    {
+      role: 'Patient Registration',
+      path: `/hospitals/${hospCode}`, // New direct hospital link - auto selects hospital & redirects to Register
       color: '#059669', // Green
       description: 'Scan to Register New Patient',
       footer: 'Hospital Registration Portal'
     },
-    { 
-      role: 'Patient Dashboard', 
-      path: '/Dashboard', 
+    {
+      role: 'Patient Dashboard',
+      path: `/hospitals/patientprofile-redirect/${hospCode}`, // Auto selects hospital & redirects to Dashboard
       color: '#2563EB', // Blue
       description: 'Scan to see Appointments',
       footer: 'Patient Information'
     }
   ];
+
+  const rolePaths = getRolePaths();
 
   // 1. Handle Authentication and Authorization
   useEffect(() => {
@@ -77,7 +80,7 @@ const PatientQrCodes = () => {
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    
+
     const width = 600;
     const height = 800;
     canvas.width = width;
@@ -86,24 +89,24 @@ const PatientQrCodes = () => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = '#E5E7EB'; 
+    ctx.strokeStyle = '#E5E7EB';
     ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, width - 20, height - 20);
 
     ctx.textAlign = 'center';
-    
-    ctx.fillStyle = '#111827'; 
+
+    ctx.fillStyle = '#111827';
     ctx.font = 'bold 42px sans-serif';
     ctx.fillText(item.role, width / 2, 100);
 
-    ctx.fillStyle = item.color; 
+    ctx.fillStyle = item.color;
     ctx.font = 'bold 30px sans-serif';
     ctx.fillText(item.description, width / 2, 160);
 
     const qrSize = 400;
     ctx.drawImage(qrCanvas, (width - qrSize) / 2, 220, qrSize, qrSize);
 
-    ctx.fillStyle = '#6B7280'; 
+    ctx.fillStyle = '#6B7280';
     ctx.font = '24px monospace';
     ctx.fillText(`${origin}${item.path}`, width / 2, 680);
 
@@ -165,7 +168,7 @@ const PatientQrCodes = () => {
 
               return (
                 <div key={item.role} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow duration-300 flex flex-col">
-                  
+
                   <div className="p-8 flex flex-col items-center flex-grow">
                     <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">{item.role}</h2>
                     <p className="text-lg font-medium mb-6 text-center" style={{ color: item.color }}>
@@ -173,31 +176,31 @@ const PatientQrCodes = () => {
                     </p>
 
                     <div className="bg-white p-2 rounded-xl border border-gray-100 mb-6 shadow-sm">
-                      <QRCodeCanvas 
+                      <QRCodeCanvas
                         id={canvasId}
-                        value={fullUrl} 
+                        value={fullUrl}
                         size={250}
-                        level={"H"} 
+                        level={"H"}
                         includeMargin={true}
-                        fgColor={item.color} 
+                        fgColor={item.color}
                       />
                     </div>
-                    
+
                     <div className="bg-gray-50 px-4 py-2 rounded text-sm text-gray-500 font-mono border border-gray-100">
                       {item.path}
                     </div>
                   </div>
 
                   <div className="p-4 border-t border-gray-100 bg-gray-50 flex gap-3">
-                    <button 
+                    <button
                       onClick={() => downloadCompositeImage(item)}
                       className="flex-1 flex items-center justify-center gap-2 bg-gray-900 hover:bg-black text-white py-3 px-4 rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow"
                     >
                       <Download size={18} />
                       Download Poster
                     </button>
-                    
-                    <a 
+
+                    <a
                       href={fullUrl}
                       target="_blank"
                       rel="noopener noreferrer"

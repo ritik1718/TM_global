@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { useForm } from 'react-hook-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,7 +13,11 @@ import {
     Stethoscope,
     Edit,
     UserPlus,
-    Upload
+
+    Upload,
+    X,
+    CheckCircle,
+    AlertCircle
 } from "lucide-react";
 import Sidebar from '@/components/AdminSidebar'
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
@@ -63,7 +69,6 @@ const DoctorForm = () => {
 
     // General State
     const [submitLoading, setSubmitLoading] = useState(false);
-    const [message, setMessage] = useState(null);
 
     const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const timeSlots = ['09:00-11:00', '11:00-13:00', '14:00-16:00', '16:00-18:00'];
@@ -144,17 +149,17 @@ const DoctorForm = () => {
         let uploadedSignaturePublicId = null;
 
         try {
-            setMessage(null);
+
             if (!selectedFile) {
-                setMessage({ type: 'error', text: 'Please select a profile picture.' });
+                toast.error('Please select a profile picture.');
                 return;
             }
             if (!selectedSignatureFile) {
-                setMessage({ type: 'error', text: 'Please select a signature image.' });
+                toast.error('Please select a signature image.');
                 return;
             }
             if (!data.availability.days?.length || !data.availability.timeSlots?.length) {
-                setMessage({ type: 'error', text: 'Please select at least one day and time slot.' });
+                toast.error('Please select at least one day and time slot.');
                 return;
             }
 
@@ -175,7 +180,7 @@ const DoctorForm = () => {
                 profilePicturePublicId: imageData.public_id,
                 signaturePublicId: signatureData.public_id
             };
-            
+
             // Submit data to backend
             const response = await fetch(`/api/dr-profiles/${hospCode}`, {
                 method: 'POST',
@@ -189,7 +194,8 @@ const DoctorForm = () => {
             }
 
             // SUCCESS
-            setMessage({ type: 'success', text: 'Doctor added successfully!' });
+
+            toast.success('Doctor added successfully!');
             reset();
             setImagePreview('');
             setSelectedFile(null);
@@ -198,7 +204,8 @@ const DoctorForm = () => {
 
         } catch (error) {
             console.error('Submission error:', error);
-            setMessage({ type: 'error', text: 'Error adding doctor: ' + error.message });
+            console.error('Submission error:', error);
+            toast.error('Error adding doctor: ' + error.message);
 
             // ROLLBACK
             if (uploadedImagePublicId) {
@@ -237,17 +244,13 @@ const DoctorForm = () => {
 
     return (
         <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
-            <Sidebar userRole={userRole} activePage="Add Doctor"/>
+            <Sidebar userRole={userRole} activePage="Add Doctor" />
             <div className="flex-1 bg-white font-sans overflow-x-hidden">
                 <div className="max-w-4xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
                     <div className="bg-white rounded-xl shadow-sm p-4 md:p-6">
                         <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">Add New Doctor</h1>
 
-                        {message && (
-                            <div className={`p-3 rounded-md mb-4 ${message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                {message.text}
-                            </div>
-                        )}
+
 
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 md:space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center border-b pb-6">
@@ -256,7 +259,7 @@ const DoctorForm = () => {
                                     <label className="text-sm font-medium text-gray-700 mb-2">Profile Picture</label>
                                     <div className="relative w-24 h-24 md:w-32 md:h-32 mb-4">
                                         {imagePreview ? (
-                                            <img src={imagePreview} alt="Profile Preview" className="w-full h-full rounded-full object-cover"/>
+                                            <img src={imagePreview} alt="Profile Preview" className="w-full h-full rounded-full object-cover" />
                                         ) : (
                                             <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center">
                                                 <Upload size={24} className="text-gray-400" />
@@ -274,7 +277,7 @@ const DoctorForm = () => {
                                     <label className="text-sm font-medium text-gray-700 mb-2">Signature</label>
                                     <div className="relative w-32 h-24 mb-4 border border-dashed rounded-lg flex items-center justify-center bg-[#F4EFE6]">
                                         {signaturePreview ? (
-                                            <img src={signaturePreview} alt="Signature Preview" className="w-full h-full object-contain p-1"/>
+                                            <img src={signaturePreview} alt="Signature Preview" className="w-full h-full object-contain p-1" />
                                         ) : (
                                             <Upload size={24} className="text-gray-400" />
                                         )}
@@ -414,6 +417,9 @@ const DoctorForm = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Notification Modal Removed */}
+            <ToastContainer position="top-right" autoClose={5000} hideProgressBar={false} newestOnTop={false} closeOnClick rtl={false} pauseOnFocusLoss draggable pauseOnHover />
         </div>
     );
 };
