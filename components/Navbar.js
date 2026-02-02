@@ -89,7 +89,7 @@ function Navbar() {
                 { href: '/qr-codes', label: 'QR codes' },
                 { href: '/Services', label: 'Services' },
                 { href: '/owner', label: 'D.r Chamber' },
-                { href: 'https://www.time-matters.app/editHospital', label: 'Manage Hospital' },
+                { href: 'https://www.register.time-matters.app/editHospital', label: 'Manage Hospital' },
                 { href: '/hospitals', label: 'Set-Hospital' }
             ],
             theme: {
