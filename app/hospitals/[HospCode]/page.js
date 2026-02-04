@@ -11,11 +11,12 @@ import { useSession } from 'next-auth/react';
 export default function HospitalRedirectPage() {
     const params = useParams();
     const router = useRouter();
-    const { data: session, update } = useSession();
+    const { data: session, status: sessionStatus, update } = useSession();
 
     const [status, setStatus] = useState('loading'); // 'loading', 'success', 'error'
     const [hospitalName, setHospitalName] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
+    const [hospitalData, setHospitalData] = useState(null);
 
     useEffect(() => {
         const hospCode = params?.HospCode;
@@ -26,8 +27,19 @@ export default function HospitalRedirectPage() {
             return;
         }
 
+        // Clear existing hospital data from localStorage
+        localStorage.removeItem('selectedHospCode');
+        localStorage.removeItem('selectedHospitalName');
+
         findAndSelectHospital(hospCode);
     }, [params]);
+
+    // Handle session changes for logged-in users
+    useEffect(() => {
+        if (sessionStatus === 'authenticated' && hospitalData && status === 'loading') {
+            proceedWithRedirect(hospitalData);
+        }
+    }, [sessionStatus, hospitalData]);
 
     const findAndSelectHospital = async (hospCode) => {
         try {
@@ -44,15 +56,42 @@ export default function HospitalRedirectPage() {
             }
 
             const hospital = result.data;
-
             setHospitalName(hospital.Hospitalname);
+            setHospitalData(hospital);
 
-            // Store in localStorage
+            // Store NEW hospital data in localStorage
             localStorage.setItem('selectedHospCode', hospital.HospCode);
             localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
 
-            // If user is logged in, update their session
-            if (session?.user) {
+            // Check session status
+            if (sessionStatus === 'loading') {
+                // Wait for session to load
+                return;
+            }
+
+            if (sessionStatus === 'authenticated') {
+                // Already logged in - update session and proceed
+                proceedWithRedirect(hospital);
+                return;
+            }
+
+            // Not logged in or session loading - proceed to registration
+            proceedWithRedirect(hospital);
+
+        } catch (error) {
+            console.error('Error finding hospital:', error);
+            setStatus('error');
+            setErrorMessage('Something went wrong. Please try again.');
+        }
+    };
+
+    const proceedWithRedirect = async (hospital) => {
+        try {
+            // Prevent multiple calls
+            if (status === 'success') return;
+
+            // Update session with NEW hospital code (if logged in)
+            if (sessionStatus === 'authenticated' && session?.user) {
                 try {
                     const setHospResponse = await fetch('/api/auth/set-hospital', {
                         method: 'POST',
@@ -64,7 +103,7 @@ export default function HospitalRedirectPage() {
                         await update({ hospCode: hospital.HospCode });
                     }
                 } catch (err) {
-                    console.log('Session update skipped - user may not be logged in');
+                    console.log('Session update skipped:', err);
                 }
             }
 
@@ -76,7 +115,7 @@ export default function HospitalRedirectPage() {
             }, 1500);
 
         } catch (error) {
-            console.error('Error finding hospital:', error);
+            console.error('Error during redirect:', error);
             setStatus('error');
             setErrorMessage('Something went wrong. Please try again.');
         }

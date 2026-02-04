@@ -27,13 +27,20 @@ export default function DashboardRedirectPage() {
             return;
         }
 
+        // Clear existing hospital data from localStorage
+        localStorage.removeItem('selectedHospCode');
+        localStorage.removeItem('selectedHospitalName');
+
         findHospital(hospCode);
     }, [params]);
 
-    // Handle redirect after login
+    // IMPROVED: Handle redirect after login OR when session becomes authenticated
     useEffect(() => {
-        if (sessionStatus === 'authenticated' && hospitalData && status === 'login_required') {
-            proceedWithRedirect(hospitalData);
+        if (sessionStatus === 'authenticated' && hospitalData) {
+            // User is authenticated and hospital data is ready
+            if (status === 'login_required' || status === 'loading') {
+                proceedWithRedirect(hospitalData);
+            }
         }
     }, [sessionStatus, hospitalData, status]);
 
@@ -55,23 +62,26 @@ export default function DashboardRedirectPage() {
             setHospitalName(hospital.Hospitalname);
             setHospitalData(hospital);
 
-            // Store in localStorage
+            // Store NEW hospital data in localStorage
             localStorage.setItem('selectedHospCode', hospital.HospCode);
             localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
 
-            // Check if user is logged in
+            // IMPROVED: Check login status
             if (sessionStatus === 'loading') {
                 // Wait for session to load
                 return;
             }
 
             if (sessionStatus === 'unauthenticated') {
+                // Not logged in - show login screen
                 setStatus('login_required');
                 return;
             }
 
-            // User is logged in, proceed with redirect
-            proceedWithRedirect(hospital);
+            if (sessionStatus === 'authenticated') {
+                // Already logged in - proceed immediately
+                proceedWithRedirect(hospital);
+            }
 
         } catch (error) {
             console.error('Error finding hospital:', error);
@@ -82,7 +92,12 @@ export default function DashboardRedirectPage() {
 
     const proceedWithRedirect = async (hospital) => {
         try {
-            // Update session with hospital code
+            // Prevent multiple calls
+            if (status === 'success') return;
+
+            setStatus('success');
+
+            // Update session with NEW hospital code (replacing old one)
             if (session?.user) {
                 try {
                     const setHospResponse = await fetch('/api/auth/set-hospital', {
@@ -92,14 +107,13 @@ export default function DashboardRedirectPage() {
                     });
 
                     if (setHospResponse.ok) {
+                        // Force session update with new hospCode
                         await update({ hospCode: hospital.HospCode });
                     }
                 } catch (err) {
-                    console.log('Session update skipped');
+                    console.log('Session update skipped:', err);
                 }
             }
-
-            setStatus('success');
 
             // Redirect to Dashboard page after brief delay
             setTimeout(() => {
@@ -113,8 +127,9 @@ export default function DashboardRedirectPage() {
     };
 
     const handleLogin = () => {
-        // Sign in with Google - will redirect back after login
-        signIn('google');
+        // Store current URL for redirect after login
+        const returnUrl = window.location.pathname;
+        signIn('google', { callbackUrl: returnUrl });
     };
 
     return (
