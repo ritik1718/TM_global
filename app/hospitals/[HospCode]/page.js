@@ -34,12 +34,16 @@ export default function HospitalRedirectPage() {
         findAndSelectHospital(hospCode);
     }, [params]);
 
-    // Handle session changes for logged-in users
+    // Handle session changes for both logged-in and logged-out users
     useEffect(() => {
-        if (sessionStatus === 'authenticated' && hospitalData && status === 'loading') {
+        if (!hospitalData) return;
+
+        if (sessionStatus === 'loading') return;
+
+        if (status === 'loading') {
             proceedWithRedirect(hospitalData);
         }
-    }, [sessionStatus, hospitalData]);
+    }, [sessionStatus, hospitalData, status]);
 
     const findAndSelectHospital = async (hospCode) => {
         try {
@@ -63,20 +67,7 @@ export default function HospitalRedirectPage() {
             localStorage.setItem('selectedHospCode', hospital.HospCode);
             localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
 
-            // Check session status
-            if (sessionStatus === 'loading') {
-                // Wait for session to load
-                return;
-            }
-
-            if (sessionStatus === 'authenticated') {
-                // Already logged in - update session and proceed
-                proceedWithRedirect(hospital);
-                return;
-            }
-
-            // Not logged in or session loading - proceed to registration
-            proceedWithRedirect(hospital);
+            // The useEffect will handle the session-based redirection automatically
 
         } catch (error) {
             console.error('Error finding hospital:', error);
@@ -109,10 +100,9 @@ export default function HospitalRedirectPage() {
 
             setStatus('success');
 
-            // Redirect to Register page after brief delay
-            setTimeout(() => {
-                router.push('/Register');
-            }, 1500);
+            // Redirect to Register page immediately
+            router.push('/Register');
+            router.refresh();
 
         } catch (error) {
             console.error('Error during redirect:', error);

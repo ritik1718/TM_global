@@ -159,8 +159,5 @@ HospitalSchema.index({ pinCode: 1 });
 HospitalSchema.index({ Hospitalname: 'text' });
 HospitalSchema.index({ pinCode: 1, applicationStatus: 1 });
 HospitalSchema.index({ city: 1, HospType: 1 });
-HospitalSchema.index({ email: 1 }, { unique: true });
-HospitalSchema.index({ HospCode: 1 }, { unique: true });
-
 // ✅ EXPORT - Matches your existing model name
 export const Hospitals = mongoose.models.Hospitals || mongoose.model('Hospitals', HospitalSchema);
