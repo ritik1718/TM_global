@@ -44,10 +44,8 @@ export default function DashboardRedirectPage() {
                 proceedWithRedirect(hospitalData);
             }
         } else if (sessionStatus === 'unauthenticated') {
-            // User is not logged in, prompt for login
-            if (status === 'loading') {
-                setStatus('login_required');
-            }
+            // User is not logged in, redirect to Register
+            router.push('/Register');
         }
     }, [sessionStatus, hospitalData, status]);
 

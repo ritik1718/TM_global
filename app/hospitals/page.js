@@ -158,7 +158,7 @@ export default function HospitalSearch() {
                 }
             } else {
                 toast.success(`Hospital selected!`);
-                router.push('/');
+                router.push('/Register');
                 router.refresh();
             }
         } catch (error) {
