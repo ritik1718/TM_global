@@ -34,12 +34,19 @@ export default function DashboardRedirectPage() {
         findHospital(hospCode);
     }, [params]);
 
-    // IMPROVED: Handle redirect after login OR when session becomes authenticated
+    // Handle redirect or login requirement when session status changes or data is fetched
     useEffect(() => {
-        if (sessionStatus === 'authenticated' && hospitalData) {
+        if (!hospitalData) return;
+
+        if (sessionStatus === 'authenticated') {
             // User is authenticated and hospital data is ready
             if (status === 'login_required' || status === 'loading') {
                 proceedWithRedirect(hospitalData);
+            }
+        } else if (sessionStatus === 'unauthenticated') {
+            // User is not logged in, prompt for login
+            if (status === 'loading') {
+                setStatus('login_required');
             }
         }
     }, [sessionStatus, hospitalData, status]);
@@ -66,22 +73,8 @@ export default function DashboardRedirectPage() {
             localStorage.setItem('selectedHospCode', hospital.HospCode);
             localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
 
-            // IMPROVED: Check login status
-            if (sessionStatus === 'loading') {
-                // Wait for session to load
-                return;
-            }
+            // The useEffect will handle the session-based redirection or login prompt
 
-            if (sessionStatus === 'unauthenticated') {
-                // Not logged in - show login screen
-                setStatus('login_required');
-                return;
-            }
-
-            if (sessionStatus === 'authenticated') {
-                // Already logged in - proceed immediately
-                proceedWithRedirect(hospital);
-            }
 
         } catch (error) {
             console.error('Error finding hospital:', error);
@@ -115,10 +108,9 @@ export default function DashboardRedirectPage() {
                 }
             }
 
-            // Redirect to Dashboard page after brief delay
-            setTimeout(() => {
-                router.push('/Dashboard');
-            }, 1500);
+            // Redirect to Dashboard page immediately
+            router.push('/Dashboard');
+            router.refresh();
         } catch (error) {
             console.error('Error during redirect:', error);
             setStatus('error');

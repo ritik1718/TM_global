@@ -9,7 +9,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import Link from 'next/link';
 
 export default function HospitalSearch() {
-    const { data: session, update } = useSession();
+    const { data: session, status: sessionStatus, update } = useSession();
     const router = useRouter();
 
     const [nearbyHospitals, setNearbyHospitals] = useState([]);
@@ -17,6 +17,7 @@ export default function HospitalSearch() {
     const [searchResults, setSearchResults] = useState([]);
     const [loading, setLoading] = useState(true);
     const [nearbyLoading, setNearbyLoading] = useState(false);
+    const [selectingHospitalId, setSelectingHospitalId] = useState(null);
     const [stats, setStats] = useState(null);
     const [activeSearchType, setActiveSearchType] = useState(null);
     const [locationStatus, setLocationStatus] = useState('pending');
@@ -61,9 +62,9 @@ export default function HospitalSearch() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const initializeData = async () => {
+    const initializeData = () => {
         setLoading(true);
-        await fetchAllHospitals();
+        fetchAllHospitals().finally(() => setLoading(false));
 
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
@@ -83,8 +84,6 @@ export default function HospitalSearch() {
         } else {
             setLocationStatus('denied');
         }
-
-        setLoading(false);
     };
 
     const fetchStats = async () => {
@@ -129,7 +128,13 @@ export default function HospitalSearch() {
     };
 
     const handleSelectHospital = async (hospital) => {
+        if (sessionStatus === 'loading') {
+            toast.info('Please wait, checking session...');
+            return;
+        }
+
         try {
+            setSelectingHospitalId(hospital._id || hospital.HospCode);
             toast.info(`Selecting ${hospital.Hospitalname}...`);
             localStorage.setItem('selectedHospCode', hospital.HospCode);
             localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
@@ -145,19 +150,21 @@ export default function HospitalSearch() {
                 if (response.ok && result.success) {
                     await update({ hospCode: hospital.HospCode });
                     toast.success(`Hospital selected!`);
-                    setTimeout(() => {
-                        window.location.href = '/';
-                    }, 1500);
+                    router.push('/');
+                    router.refresh();
                 } else {
                     toast.error(result.error || 'Failed');
+                    setSelectingHospitalId(null);
                 }
             } else {
                 toast.success(`Hospital selected!`);
-                setTimeout(() => router.push('/'), 1000);
+                router.push('/');
+                router.refresh();
             }
         } catch (error) {
             console.error('Error:', error);
             toast.error('Failed to select hospital');
+            setSelectingHospitalId(null);
         }
     };
 
@@ -377,12 +384,22 @@ export default function HospitalSearch() {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => handleSelectHospital(hospital)}
-                                className="inline-flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                                disabled={selectingHospitalId === (hospital._id || hospital.HospCode) || sessionStatus === 'loading'}
+                                className="inline-flex items-center justify-center min-w-[90px] gap-1.5 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-70"
                             >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                </svg>
-                                Select
+                                {selectingHospitalId === (hospital._id || hospital.HospCode) ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                        Selecting...
+                                    </>
+                                ) : (
+                                    <>
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        Select
+                                    </>
+                                )}
                             </button>
 
                             {hospital.location?.coordinates && (
