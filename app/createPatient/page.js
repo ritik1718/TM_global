@@ -150,7 +150,7 @@ function CreatePatient() {
                 ...data,
                 // Use the uploaded picture URL, or null if no picture was selected
                 profilePicture: newProfilePic ? newProfilePic.secure_url : null,
-                patientDR: selectedDoctor
+                doctorId: selectedDoctor
             };
 
             const registeringToast = toast.loading('Registering patient...');
@@ -253,9 +253,9 @@ function CreatePatient() {
         fetchDoctors();
     }, [hospCode]);
 
-    const handleSelectDoctor = (doctor_email) => {
-        setSelectedDoctor(doctor_email);
-        const selectedDoc = doctors.find(doc => doc.email === doctor_email);
+    const handleSelectDoctor = (doctorId) => {
+        setSelectedDoctor(doctorId);
+        const selectedDoc = doctors.find(doc => doc._id === doctorId);
         if (selectedDoc) {
             toast.success(`Dr. ${selectedDoc.name} selected successfully!`);
         }
@@ -514,16 +514,16 @@ function CreatePatient() {
                                             className="flex-shrink-0 w-56 mx-2 snap-start" 
                                             onClick={(e) => { 
                                                 e.preventDefault(); 
-                                                handleSelectDoctor(doctor.email); 
+                                                handleSelectDoctor(doctor._id); 
                                             }}
                                         >
-                                            <div className={`border rounded-lg p-4 cursor-pointer transition-all h-full ${selectedDoctor === doctor.email ? 'border-2 border-[#019863] bg-[#f0f9f6] shadow-md' : 'border-[#E9DFCE] hover:border-gray-400 bg-white hover:shadow-sm'}`}>
+                                            <div className={`border rounded-lg p-4 cursor-pointer transition-all h-full ${selectedDoctor === doctor._id ? 'border-2 border-[#019863] bg-[#f0f9f6] shadow-md' : 'border-[#E9DFCE] hover:border-gray-400 bg-white hover:shadow-sm'}`}>
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="relative w-12 h-12 rounded-full overflow-hidden bg-[#f0f9f6] border">
                                                         <Image src={doctor.profilePicture} alt={doctor.name} layout="fill" className="object-cover" />
                                                     </div>
-                                                    <div className={`w-6 h-6 rounded-full border flex items-center justify-center bg-white ${selectedDoctor === doctor.email ? 'border-[#019863]' : 'border-gray-300'}`}>
-                                                        {selectedDoctor === doctor.email && <Check className="w-4 h-4 text-[#019863]" />}
+                                                    <div className={`w-6 h-6 rounded-full border flex items-center justify-center bg-white ${selectedDoctor === doctor._id ? 'border-[#019863]' : 'border-gray-300'}`}>
+                                                        {selectedDoctor === doctor._id && <Check className="w-4 h-4 text-[#019863]" />}
                                                     </div>
                                                 </div>
                                                 <h3 className="font-semibold text-base text-[#1C160C] truncate">{doctor.name}</h3>
@@ -536,7 +536,7 @@ function CreatePatient() {
                                 {selectedDoctor && (
                                     <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-200 text-center">
                                         <p className="font-medium text-green-800">
-                                            ✓ Selected: Dr. {doctors.find(doc => doc.email === selectedDoctor)?.name}
+                                            ✓ Selected: Dr. {doctors.find(doc => doc._id === selectedDoctor)?.name}
                                         </p>
                                     </div>
                                 )}

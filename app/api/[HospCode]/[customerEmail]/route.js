@@ -3,6 +3,7 @@ import { connectdb } from '@/database/db';
 import { NextResponse } from 'next/server';
 import HospitalData from '@/models/HospitalData';
 import { Customers } from '@/models/Customers'; // Your Customer model, which is your Patient model
+import Doctor from '@/models/doctors'; // Ensure Doctor schema is accessible for teardown
 import { withAuth } from '@/app/lib/authMiddleware'; // Adjust path to your authMiddleware
 // import cloudinary from '@/app/lib/cloudinary'; // REMOVED: No longer needed for direct PDF URLs
 
@@ -14,7 +15,13 @@ async function getCustomerHandler(req, { params, session }) {
     const { HospCode, customerEmail } = params;
 
     try {
-        const hospital = await HospitalData.findOne({ HospCode }).populate('customers');
+        const hospital = await HospitalData.findOne({ HospCode }).populate({
+            path: 'customers',
+            populate: {
+                path: 'doctors',
+                model: 'Doctor'
+            }
+        });
 
         if (!hospital) {
             return NextResponse.json({ msg: 'Hospital not found' }, { status: 404 });
@@ -186,6 +193,12 @@ async function deleteCustomerHandler(req, { params, session }) {
         // (This assumes HospitalData.customers stores references, not embedded documents)
         hospital.customers = hospital.customers.filter(cust => cust.email !== customerEmail);
         await hospital.save();
+
+        // Safely detach the deleted patient from ANY and ALL doctors globally
+        await Doctor.updateMany(
+            { customers: customer._id },
+            { $pull: { customers: customer._id } }
+        );
 
         return NextResponse.json(
             { message: 'Customer deleted successfully' },

@@ -60,6 +60,10 @@ const doctorSchema = new mongoose.Schema({
     type: Boolean,
     default: true, // Indicates if the doctor is currently active
   },
+  customers: [{
+    type: Schema.Types.ObjectId,
+    ref: 'Customers'
+  }],
   createdAt: {
     type: Date,
     default: Date.now,

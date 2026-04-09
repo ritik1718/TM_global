@@ -7,10 +7,309 @@ import { useRouter } from 'next/navigation';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Link from 'next/link';
+import { useHospCode } from '@/app/lib/hooks/useHospCode';
+
+// ─── All Stories Data ───────────────────────────────────────────────────────
+const ALL_STORIES = [
+  {
+    id: 'guide',
+    label: '🗺️ Platform Guide',
+    tagline: 'How does everything work here?',
+    colorFrom: 'from-emerald-600',
+    colorTo: 'to-teal-700',
+    accentBg: 'bg-emerald-50',
+    accentBorder: 'border-emerald-400',
+    accentText: 'text-emerald-900',
+    leftBg: 'from-blue-100 to-indigo-50',
+    rightBg: 'from-emerald-100 to-teal-50',
+    dotActive: 'bg-emerald-500',
+    dotDone: 'bg-emerald-300',
+    scenes: [
+      { role: 'Doctor', avatar: '👨‍⚕️', name: 'Dr. Smith', text: "Hello! As a hospital staff member, how do I access my personalized dashboard?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Hi Dr. Smith! Just search & select your hospital below. Your role is automatically verified using the Owner's records!", position: 'right' },
+      { role: 'Technician', avatar: '🧑‍🔬', name: 'Tech Alex', text: "Wait, what if my role isn't showing up after I select the hospital?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Good question! Ask your Hospital Admin. They might need to update your email in the system, or you just selected the wrong hospital.", position: 'right' },
+      { role: 'Guest', avatar: '🧑‍💻', name: 'Guest User', text: "I'm just exploring. How do I book appointments or open my own hospital here?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "To explore: click 'Select' on any hospital to view doctors and services! To register your own: click the 'Open Your Own Hospital' button below.", position: 'right' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "If things get tricky, check out our official video tutorial — it's a quick guide to everything!", link: "https://www.youtube.com/watch?v=WgWXxpF7yy4", position: 'right' }
+    ]
+  },
+  {
+    id: 'patient',
+    label: '🩺 Patient Journey',
+    tagline: 'Why should I use this platform?',
+    colorFrom: 'from-blue-600',
+    colorTo: 'to-indigo-700',
+    accentBg: 'bg-blue-50',
+    accentBorder: 'border-blue-400',
+    accentText: 'text-blue-900',
+    leftBg: 'from-rose-100 to-pink-50',
+    rightBg: 'from-blue-100 to-indigo-50',
+    dotActive: 'bg-blue-500',
+    dotDone: 'bg-blue-300',
+    scenes: [
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "Why should I use this platform for booking? I already carry my reports to every hospital visit...", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Hi Riya! Here's the thing — all your hospital data is stored securely, completely FREE. No subscription, no hidden cost. Ever. 🎉", position: 'right' },
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "That sounds great, but what about all my prescriptions and lab reports? I'm so tired of carrying them everywhere!", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "You'll never carry paper reports again! Every prescription, X-ray, MRI, and lab report is stored hospital-by-hospital in your personal account. It's all there, anytime, anywhere. 📁", position: 'right' },
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "But wait — can the doctors or hospital staff see all my private medical data? That worries me...", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Your privacy is sacred to us 🔒. ONLY your treating doctor and the hospital owner can access your data — and only with your consent. No one else can peek.", position: 'right' },
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "Interesting! What about keeping track of my health over time?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "We're building YOUR personal health dashboard 🏥. It shows your full medical history so your doctor can see every past treatment instantly — reducing wrong diagnoses and medical errors significantly.", position: 'right' },
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "And my appointments? I always forget the time and date!", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "All your appointments are shown right on your dashboard with dates & times — no more missed visits or long waiting room surprises. ⏰ Your time matters!", position: 'right' },
+      { role: 'Patient', avatar: '🧑‍🦱', name: 'Riya', text: "What if I need to see a specialist and transfer from one doctor to another? Do I need to redo all my scans?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Absolutely not! You can transfer from one doctor to another with a single click. The accepting doctor instantly gets your full history — X-rays, MRI, reports, everything. No repeat scans, no wasted money. 🚀", position: 'right' }
+    ]
+  },
+  {
+    id: 'hospital',
+    label: '🏥 Hospital & Doctors',
+    tagline: 'Why choose this platform for our hospital?',
+    colorFrom: 'from-violet-600',
+    colorTo: 'to-purple-700',
+    accentBg: 'bg-violet-50',
+    accentBorder: 'border-violet-400',
+    accentText: 'text-violet-900',
+    leftBg: 'from-amber-100 to-orange-50',
+    rightBg: 'from-violet-100 to-purple-50',
+    dotActive: 'bg-violet-500',
+    dotDone: 'bg-violet-300',
+    scenes: [
+      { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "We're a small clinic. Why should we choose this platform? We don't want to pay for expensive hospital software.", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Dr. Mehta, great news! We offer a completely FREE plan — 2 Doctors + 2 Technicians + 2 Receptionists + up to 100 patients. Zero cost to get started and organized! 🎁", position: 'right' },
+      { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "That's generous! But how does it help us manage day-to-day operations?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Everything becomes seamless — patient data is organized automatically, you can give patients accurate appointment times, and all records are saved digitally. Reschedule any appointment from anywhere, anytime. 📅", position: 'right' },
+      { role: 'Doctor', avatar: '👨‍⚕️', name: 'Dr. Patel', text: "As a doctor, can I see what's happening across the entire hospital?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Hospital owners get a single powerful dashboard showing every activity. Data is visualized by week or month — helping management make better, faster decisions. 📊", position: 'right' },
+      { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "Can I control what each staff member sees and does?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Absolutely! Admins add doctors, technicians & receptionists. Each role has its own dedicated portal — they only see and do what's relevant to their job. No unauthorized data access. 🔐", position: 'right' },
+      { role: 'Doctor', avatar: '👨‍⚕️', name: 'Dr. Patel', text: "What if a patient needs care from multiple doctors simultaneously?", position: 'left' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Doctors can use the Collaborator feature! Invite other specialists to co-manage a patient's case. Multiple doctors, one shared view, better outcomes for your patient. 🤝", position: 'right' }
+    ]
+  }
+];
+
+// ─── Single Story Panel ──────────────────────────────────────────────────────
+const StoryPanel = ({ story, isActive, onClose }) => {
+    const [currentScene, setCurrentScene] = useState(0);
+    const [displayedText, setDisplayedText] = useState('');
+    const [isTyping, setIsTyping] = useState(false);
+
+    const activeLine = story.scenes[currentScene];
+
+    const getLeftAvatar = () => {
+        for (let i = currentScene; i >= 0; i--) {
+            if (story.scenes[i].position === 'left') return story.scenes[i];
+        }
+        return story.scenes[0];
+    };
+    const leftAvatarInfo = getLeftAvatar();
+
+    const getRightAvatar = () => {
+        for (let i = currentScene; i >= 0; i--) {
+            if (story.scenes[i].position === 'right') return story.scenes[i];
+        }
+        return { avatar: '👩‍💼', name: 'Your Guide', role: 'Guide' };
+    };
+    const rightAvatarInfo = getRightAvatar();
+
+    useEffect(() => {
+        if (!isActive) return;
+        setIsTyping(true);
+        setDisplayedText('');
+        const fullText = activeLine.text;
+        let charIndex = 0;
+        let interval;
+        const timeout = setTimeout(() => {
+            interval = setInterval(() => {
+                charIndex++;
+                setDisplayedText(fullText.slice(0, charIndex));
+                if (charIndex >= fullText.length) { clearInterval(interval); setIsTyping(false); }
+            }, 22);
+        }, 120);
+        return () => { clearTimeout(timeout); if (interval) clearInterval(interval); };
+    }, [currentScene, isActive]);
+
+    // Auto-advance
+    useEffect(() => {
+        if (!isTyping && isActive && currentScene < story.scenes.length - 1) {
+            const t = setTimeout(() => setCurrentScene(p => p + 1), 10000);
+            return () => clearTimeout(t);
+        }
+    }, [isTyping, isActive, currentScene]);
+
+    const handleNext = () => {
+        if (isTyping) { setDisplayedText(activeLine.text); setIsTyping(false); }
+        else if (currentScene < story.scenes.length - 1) setCurrentScene(p => p + 1);
+    };
+    const handlePrev = () => { if (currentScene > 0) setCurrentScene(p => p - 1); };
+    const handleReset = () => setCurrentScene(0);
+
+    return (
+        <div className="bg-white/95 backdrop-blur-xl border border-gray-100 rounded-2xl shadow-2xl relative flex flex-col" style={{minHeight:'420px'}}>
+            {/* Story scene stage */}
+            <div className="flex-1 relative px-4 sm:px-10 pt-6 pb-2">
+                <div className="flex justify-between items-end" style={{minHeight:'220px'}}>
+                    {/* Left character */}
+                    <div className={`flex flex-col items-center transition-all duration-500 ${activeLine.position==='left'?'scale-110 opacity-100 z-10':'scale-90 opacity-55 z-0'}`} style={{position:'relative'}}>
+                        {activeLine.position === 'left' && (
+                            <div className={`absolute bg-white border-2 ${story.accentBorder.replace('border-','border-').replace('400','200')} rounded-2xl rounded-bl-none shadow-xl p-4 z-30`}
+                                style={{bottom:'100%', marginBottom:'12px', left:0, width:'clamp(200px, 45vw, 310px)'}}>
+                                <p className="text-gray-800 text-sm font-medium leading-relaxed">
+                                    {displayedText}
+                                    <span className={`inline-block w-1.5 h-4 bg-emerald-500 ml-0.5 ${isTyping?'animate-pulse':'hidden'}`}></span>
+                                </p>
+                            </div>
+                        )}
+                        <div className={`w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-tr ${story.leftBg} rounded-full border-4 border-white shadow-lg flex items-center justify-center text-4xl sm:text-5xl mb-2`}>
+                            {leftAvatarInfo.avatar}
+                        </div>
+                        <span className="text-xs font-bold text-gray-800 bg-white px-3 py-1 rounded-full shadow-sm">{leftAvatarInfo.name}</span>
+                        <span className="text-xs text-gray-400 mt-0.5 uppercase tracking-wide">{leftAvatarInfo.role}</span>
+                    </div>
+
+                    {/* Right character (Guide) */}
+                    <div className={`flex flex-col items-center transition-all duration-500 ${activeLine.position==='right'?'scale-110 opacity-100 z-10':'scale-90 opacity-55 z-0'}`} style={{position:'relative'}}>
+                        {activeLine.position === 'right' && (
+                            <div className={`absolute ${story.accentBg} border-2 ${story.accentBorder} rounded-2xl rounded-br-none shadow-xl p-4 z-30`}
+                                style={{bottom:'100%', marginBottom:'12px', right:0, width:'clamp(200px, 45vw, 310px)'}}>
+                                <p className={`${story.accentText} text-sm font-medium leading-relaxed`}>
+                                    {displayedText}
+                                    <span className={`inline-block w-1.5 h-4 bg-violet-500 ml-0.5 ${isTyping?'animate-pulse':'hidden'}`}></span>
+                                </p>
+                                {activeLine.link && !isTyping && (
+                                    <a href={activeLine.link} target="_blank" rel="noopener noreferrer"
+                                        className="mt-3 inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl transition-all w-full justify-center shadow-md">
+                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zM8 7l5 3-5 3V7z" /></svg>
+                                        Watch Tutorial
+                                    </a>
+                                )}
+                            </div>
+                        )}
+                        <div className={`w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-tr ${story.rightBg} rounded-full border-4 border-white shadow-lg flex items-center justify-center text-4xl sm:text-5xl mb-2`}>
+                            {rightAvatarInfo.avatar}
+                        </div>
+                        <span className="text-xs font-bold text-gray-700 bg-gray-100 px-3 py-1 rounded-full shadow-sm">{rightAvatarInfo.name}</span>
+                        <span className="text-xs text-gray-400 mt-0.5 uppercase tracking-wide">{rightAvatarInfo.role}</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Scene counter & controls */}
+            <div className="px-4 sm:px-10 pb-5 pt-4 border-t border-gray-100 flex items-center justify-between flex-wrap gap-3">
+                {/* Dots */}
+                <div className="flex gap-1.5 flex-wrap">
+                    {story.scenes.map((_, idx) => (
+                        <div key={idx} onClick={() => !isTyping && setCurrentScene(idx)}
+                            className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx===currentScene?`w-8 ${story.dotActive}`:idx<currentScene?`w-3 ${story.dotDone} opacity-70`:'w-3 bg-gray-200 hover:bg-gray-300'}`}/>
+                    ))}
+                </div>
+                {/* Buttons */}
+                <div className="flex items-center gap-2">
+                    <button onClick={handleReset} className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition-colors" title="Restart">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    </button>
+                    <button onClick={handlePrev} disabled={currentScene===0}
+                        className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                        Back
+                    </button>
+                    {currentScene < story.scenes.length - 1 ? (
+                        <button onClick={handleNext}
+                            className={`px-5 py-2 text-sm font-bold text-white bg-gradient-to-r ${story.colorFrom} ${story.colorTo} rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 active:scale-95 min-w-[110px] justify-center`}>
+                            {isTyping ? 'Skip' : 'Next'}
+                            {!isTyping && <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7"/></svg>}
+                        </button>
+                    ) : (
+                        <button onClick={onClose}
+                            className="px-5 py-2 text-sm font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors min-w-[110px]">
+                            ✓ Done
+                        </button>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ─── Master Interactive Story Guide (3 stories) ──────────────────────────────
+const InteractiveStoryGuide = ({ sessionStatus }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [activeStory, setActiveStory] = useState(0);
+
+    useEffect(() => {
+        if (sessionStatus === 'unauthenticated') setIsOpen(true);
+    }, [sessionStatus]);
+
+    return (
+        <div className="max-w-4xl mx-auto mb-8">
+            {/* ── Catchy Header Banner ── */}
+            <button
+                onClick={() => setIsOpen(o => !o)}
+                className="w-full group relative overflow-hidden rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300"
+            >
+                {/* Animated gradient background */}
+                <div className="absolute inset-0 bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-700 opacity-95"/>
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.15),transparent_60%)]" />
+                <div className="relative flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-5">
+                    <div className="flex items-center gap-4">
+                        <div className="flex -space-x-2">
+                            {['🩺','🏥','👩‍💼'].map((e,i)=>(
+                                <span key={i} className="w-10 h-10 rounded-full bg-white/20 border-2 border-white/30 flex items-center justify-center text-xl backdrop-blur-sm" style={{zIndex:3-i}}>{e}</span>
+                            ))}
+                        </div>
+                        <div className="text-left">
+                            <p className="text-white font-extrabold text-lg sm:text-xl leading-tight tracking-tight">
+                                🤔 Want to know what this platform will do for you?
+                            </p>
+                            <p className="text-white/80 text-sm mt-0.5">
+                                Discover it through story visuals & real interactions — step by step
+                            </p>
+                        </div>
+                    </div>
+                    <span className="flex-shrink-0 bg-white/15 border border-white/30 text-white text-sm font-semibold px-5 py-2 rounded-full flex items-center gap-2 backdrop-blur-sm group-hover:bg-white/25 transition-colors">
+                        {isOpen ? 'Close Stories' : 'Explore Stories'}
+                        <svg className={`w-4 h-4 transition-transform duration-300 ${isOpen?'rotate-180':''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </div>
+            </button>
+
+            {/* ── Story Panel ── */}
+            <div className={`transition-all duration-500 overflow-hidden ${isOpen ? 'max-h-[900px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
+                {/* Story Selector Tabs */}
+                <div className="flex gap-2 mb-4 flex-wrap">
+                    {ALL_STORIES.map((s, i) => (
+                        <button key={s.id} onClick={() => setActiveStory(i)}
+                            className={`flex-1 min-w-[120px] flex flex-col items-center gap-1 px-4 py-3 rounded-xl border-2 transition-all duration-200 font-semibold text-sm ${
+                                activeStory === i
+                                    ? `bg-gradient-to-br ${s.colorFrom} ${s.colorTo} text-white border-transparent shadow-lg scale-[1.02]`
+                                    : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                            }`}>
+                            <span className="text-lg">{s.label.split(' ')[0]}</span>
+                            <span className="leading-tight text-center">{s.label.slice(2)}</span>
+                            {activeStory !== i && (
+                                <span className="text-xs font-normal opacity-60 mt-0.5">{s.tagline}</span>
+                            )}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Active Story */}
+                <StoryPanel
+                    key={activeStory}
+                    story={ALL_STORIES[activeStory]}
+                    isActive={isOpen}
+                    onClose={() => setIsOpen(false)}
+                />
+            </div>
+        </div>
+    );
+};
 
 export default function HospitalSearch() {
     const { data: session, status: sessionStatus, update } = useSession();
     const router = useRouter();
+    const { updateHospCode } = useHospCode();
 
     const [nearbyHospitals, setNearbyHospitals] = useState([]);
     const [allHospitals, setAllHospitals] = useState([]);
@@ -136,8 +435,6 @@ export default function HospitalSearch() {
         try {
             setSelectingHospitalId(hospital._id || hospital.HospCode);
             toast.info(`Selecting ${hospital.Hospitalname}...`);
-            localStorage.setItem('selectedHospCode', hospital.HospCode);
-            localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
 
             if (session?.user) {
                 const response = await fetch('/api/auth/set-hospital', {
@@ -148,18 +445,19 @@ export default function HospitalSearch() {
                 const result = await response.json();
 
                 if (response.ok && result.success) {
-                    await update({ hospCode: hospital.HospCode });
+                    // ✅ Update hook state + localStorage + JWT in one call → Navbar re-renders instantly
+                    await updateHospCode(hospital.HospCode, hospital.Hospitalname);
                     toast.success(`Hospital selected!`);
                     router.push('/');
-                    router.refresh();
                 } else {
                     toast.error(result.error || 'Failed');
                     setSelectingHospitalId(null);
                 }
             } else {
+                // Guest: still update hook so Navbar reacts
+                await updateHospCode(hospital.HospCode, hospital.Hospitalname);
                 toast.success(`Hospital selected!`);
                 router.push('/Register');
-                router.refresh();
             }
         } catch (error) {
             console.error('Error:', error);
@@ -471,6 +769,9 @@ export default function HospitalSearch() {
                             </div>
                         </div>
                     )}
+
+                    {/* Interactive Guide Section */}
+                    <InteractiveStoryGuide sessionStatus={sessionStatus} />
 
                     {/* Main Search Bar - Large, Centered */}
                     <div className="max-w-3xl mx-auto mb-6">

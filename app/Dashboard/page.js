@@ -115,11 +115,12 @@ const Dashboard = () => {
     name: '', gender: '', dob: '', notRegistered: false,
     appointmentStatus: "", profilePicture: "", phone: '', email: '',
     localaddress: '', city: '', state: '', allergy: '', patientDR: '',
-    patientDates: [], prescriptionPDF: []
+    patientDates: [], prescriptionPDF: [], doctors: []
   });
   const [age, setAge] = useState("");
   const [patientDate, setPatientdate] = useState("");
   const [doctorInfo, setDoctorInfo] = useState(null);
+  const [accessCodes, setAccessCodes] = useState([]);
 
   const Pemail = session?.user?.email; // Use session email directly
 
@@ -209,20 +210,29 @@ const Dashboard = () => {
           time: patientData.customer.Ptime || [],
           prescription: patientData.customer.Prescription || []
         });
-        if (patientData.customer.patientDR) {
-          const doctorRes = await fetch(`/api/get-single-dr/${hospCode}/${patientData.customer.patientDR}`);
-          const doctorData = await doctorRes.json();
-          setDoctorInfo(doctorData.data || null);
-        }
+        // We no longer need an extra fetch since the backend organically deep-populates all assigned doctors
       } else {
         setPatientInfo({ notRegistered: true });
       }
     } catch (error) { console.error("Error fetching patient data:", error); }
   }
   
+  const fetchAccessCodes = async () => {
+    try {
+        const response = await fetch('/api/invitations/patient-codes');
+        if (response.ok) {
+            const data = await response.json();
+            setAccessCodes(data.data || []);
+        }
+    } catch (error) {
+        console.error("Error fetching access codes:", error);
+    }
+  }
+
   const refresh = () => {
     if (status === "authenticated" && Pemail && hospCode) {
       getPatientByGmail();
+      fetchAccessCodes();
     }
   }
 
@@ -233,6 +243,7 @@ const Dashboard = () => {
   useEffect(() => {
     if (status === "authenticated" && Pemail && hospCode) {
       getPatientByGmail();
+      fetchAccessCodes();
     }
   }, [status, Pemail, hospCode]);
 
@@ -293,7 +304,11 @@ const Dashboard = () => {
                   <p><strong>Phone:</strong> {patientInfo.phone}</p>
                   <p><strong>Address:</strong> {`${patientInfo.localaddress || ''}, ${patientInfo.city || ''}, ${patientInfo.state || ''}`}</p>
                   <p><strong>Allergy:</strong> {patientInfo.allergy || 'None'}</p>
-                  <p><strong>Assigned Doctor:</strong> {doctorInfo?.name || 'N/A'}</p>
+                  <p><strong>Assigned Doctors:</strong> {
+                      patientInfo.doctors && patientInfo.doctors.length > 0 
+                        ? patientInfo.doctors.map(d => `Dr. ${d.name}`).join(' | ') 
+                        : 'N/A'
+                  }</p>
                    {patientInfo.patientDates?.length > 0 && (
                      <div>
                         <strong>Preferred Reschedule Dates:</strong>
@@ -321,7 +336,7 @@ const Dashboard = () => {
                                  <Calendar className="w-8 h-8 text-green-600 flex-shrink-0" />
                                  <div>
                                      <p className="font-bold text-gray-800">{moment(DRdates.date.at(-1)).format('dddd, MMMM Do YYYY')}</p>
-                                     <p className="text-gray-600">At {DRdates.time.at(-1)} with Dr. {doctorInfo?.name || '...'}</p>
+                                     <p className="text-gray-600">At {DRdates.time.at(-1)} with Dr. {patientInfo.doctors?.[0]?.name || '...'}</p>
                                  </div>
                              </div>
                          </div>
@@ -376,6 +391,40 @@ const Dashboard = () => {
                 </div>
               </div>
             )}
+
+            {!patientInfo.notRegistered && accessCodes.length > 0 && (
+                <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-indigo-50 mt-6">
+                    <h2 className="text-lg font-bold mb-4 text-gray-900 flex items-center gap-2">
+                        <span className="w-2 h-6 bg-indigo-500 rounded-full"></span> Secure Access Codes
+                    </h2>
+                    <p className="text-sm text-gray-500 mb-6">
+                        Provide these codes to other doctors or hospitals so they can securely access your unified medical profile.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {accessCodes.map((codeItem) => (
+                            <div key={codeItem._id} className="border border-gray-100 rounded-xl p-5 bg-gradient-to-br from-indigo-50 to-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] relative overflow-hidden group">
+                                <div className="absolute top-0 right-0 p-3 opacity-20 group-hover:opacity-100 transition-opacity">
+                                    {codeItem.status === 'pending' ? (
+                                        <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" title="Pending"></div>
+                                    ) : (
+                                        <div className="w-2 h-2 rounded-full bg-emerald-400" title="Accepted/Finalized"></div>
+                                    )}
+                                </div>
+                                <p className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Passcode</p>
+                                <p className="text-2xl font-mono text-gray-900 font-extrabold tracking-widest mb-3">{codeItem.invitationCode}</p>
+                                <div className="space-y-1">
+                                    <p className="text-xs text-gray-500"><strong>Target Hub:</strong> <span className="text-gray-700">{codeItem.toHospCode}</span></p>
+                                    <p className="text-xs text-gray-500"><strong>Target Provider:</strong> <span className="text-gray-700">{codeItem.toDoctorEmail.split('@')[0]}</span></p>
+                                    <p className="text-[10px] text-gray-400 mt-2 font-medium bg-white w-max px-2 py-0.5 rounded border border-gray-100 border-dashed">
+                                        State: {codeItem.status.toUpperCase()}
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+            
           </div>
         </div>
       </div>

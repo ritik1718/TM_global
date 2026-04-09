@@ -146,11 +146,7 @@ const Dashboard = () => {
                     // --- NEW: Ensure documents array exists ---
                     documents: patientData.customer.documents || [] 
                 });
-                if (patientData.customer.patientDR) {
-                    const doctorRes = await fetch(`/api/get-single-dr/${hospCode}/${patientData.customer.patientDR}`);
-                    const doctorData = await doctorRes.json();
-                    setDoctorInfo(doctorData.data || null);
-                }
+                // We no longer need an extra fetch since the backend organically deep-populates all assigned doctors
             } else {
                 setPatientInfo({ notRegistered: true });
                 setDoctorInfo(null);
@@ -287,7 +283,11 @@ const Dashboard = () => {
                                     <p><strong>Phone:</strong> {patientInfo.phone}</p>
                                     <p><strong>Address:</strong> {`${patientInfo.localaddress || ''}, ${patientInfo.city || ''}, ${patientInfo.state || ''}`}</p>
                                     <p><strong>Allergy:</strong> {patientInfo.allergy || 'None'}</p>
-                                    <p><strong>Assigned Doctor:</strong> {doctorInfo?.name || 'N/A'}</p>
+                                    <p><strong>Assigned Doctors:</strong> {
+                                        patientInfo.doctors && patientInfo.doctors.length > 0 
+                                          ? patientInfo.doctors.map(d => `Dr. ${d.name}`).join(' | ') 
+                                          : 'N/A'
+                                    }</p>
                                     {patientInfo.patientDates?.length > 0 && (
                                         <div>
                                             <strong>Preferred Reschedule Dates:</strong>
@@ -316,7 +316,7 @@ const Dashboard = () => {
                                                         {moment(patientInfo.Pdate.at(-1)).format('dddd, MMMM Do YYYY')}
                                                     </p>
                                                     <p className="text-gray-600">
-                                                        At {patientInfo.Ptime?.at(-1)} with Dr. {doctorInfo?.name || '...'}
+                                                        At {patientInfo.Ptime?.at(-1)} with Dr. {patientInfo.doctors?.[0]?.name || '...'}
                                                     </p>
                                                 </div>
                                             </div>

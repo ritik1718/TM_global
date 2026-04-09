@@ -1,7 +1,7 @@
 // app/api/get-patient/route.js
 
 import { connectdb } from '@/database/db'; // Assuming this connects to MongoDB
-import HospitalData from '@/models/HospitalData'; // Mongoose model for Hospital Data
+import Doctor from '@/models/doctors'; // Mongoose model for Doctors
 import Customers from '@/models/Customers'; // Mongoose model for Customers
 import { NextResponse } from 'next/server';
 
@@ -9,10 +9,10 @@ import { NextResponse } from 'next/server';
 connectdb();
 
 /**
- * Handles GET requests to fetch APPROVED customer data filtered by a doctor's email (patientDR).
+ * Handles GET requests to fetch ALL customer data filtered by a doctor's email.
  *
- * This version uses Mongoose's .populate() method with a 'match' option
- * to filter customers directly based on the doctorEmail AND an 'Approved' appointmentStatus.
+ * This version uses Mongoose's .populate() method
+ * to fetch all customers directly based on the doctorEmail.
  * Pagination has been removed; this API now returns all matching patients.
  *
  * @param {Request} req The incoming Next.js request object.
@@ -33,7 +33,7 @@ export async function GET(req) {
     console.log(`API Call Received (No Pagination):`);
     console.log(`  HospCode: ${HospCode}`);
     console.log(`  doctorEmail: ${doctorEmail}`);
-    console.log(`  Filtering for status: Approved`); // Added log for clarity
+    console.log(`  Fetching all patients for this doctor`);
 
     // Validate required parameters
     if (!HospCode) {
@@ -51,37 +51,35 @@ export async function GET(req) {
       );
     }
 
-    // Find the hospital data by HospCode and populate its customers.
-    // The 'match' option inside populate will filter the customers
-    // based on BOTH the patientDR and appointmentStatus fields.
-    const hospitalData = await HospitalData.findOne({ HospCode }).populate({
+    // Find the doctor globally since we now query the doctor's 'customers' array directly.
+    // We match by both email and HospCode to be secure.
+    const doctorData = await Doctor.findOne({
+      email: new RegExp(doctorEmail, 'i'),
+      HospCode: HospCode
+    }).populate({
       path: 'customers',
-      // Use a regular expression for case-insensitive matching of the doctor's email.
-      match: {
-        patientDR: new RegExp(doctorEmail, 'i'),
-        appointmentStatus: 'Approved' // <<< MODIFICATION: Added status filter
-      },
+      select: '-invitations'
     });
 
-    // Log the result of the initial hospital data fetch
-    console.log('Hospital Data Found:', hospitalData ? hospitalData.HospCode : 'None');
-    console.log('Populated Approved Customers (after match):', hospitalData?.customers?.length || 0);
+    // Log the result of the initial fetch
+    console.log('Doctor Data Found:', doctorData ? doctorData.email : 'None');
+    console.log('Populated Customers:', doctorData?.customers?.length || 0);
 
-    // Check if hospital data exists and if any approved customers were found after filtering.
-    if (!hospitalData || !hospitalData.customers || hospitalData.customers.length === 0) {
-      console.log(`No approved patients found for doctorEmail: ${doctorEmail} in HospCode: ${HospCode}.`);
+    // Check if doctor exists and if any customers were found
+    if (!doctorData || !doctorData.customers || doctorData.customers.length === 0) {
+      console.log(`No patients found for doctorEmail: ${doctorEmail} in HospCode: ${HospCode}.`);
       return NextResponse.json(
-        // MODIFICATION: Updated error message for more context
-        { msg: 'No approved patients found for this doctor' },
+        // Updated error message for more context
+        { msg: 'No patients found for this doctor' },
         { status: 404 }
       );
     }
 
-    // All filtered customers are now in hospitalData.customers
-    const filteredCustomers = hospitalData.customers;
+    // All filtered customers are now in doctorData.customers
+    const filteredCustomers = doctorData.customers;
 
     // Log the number of filtered customers being returned
-    console.log(`Returning ${filteredCustomers.length} approved customers.`);
+    console.log(`Returning ${filteredCustomers.length} customers.`);
 
     // Return the filtered customer data
     return NextResponse.json({
@@ -91,13 +89,13 @@ export async function GET(req) {
 
   } catch (error) {
     // Log the error for debugging purposes
-    console.error('Error fetching approved patients:', error.message);
+    console.error('Error fetching patients:', error.message);
     // Also log the full error stack for more detailed debugging
     console.error('Error stack:', error.stack);
     // Return a 500 status code with a detailed error message.
     return NextResponse.json(
-      { msg: 'Error fetching approved patients', details: error.message },
+      { msg: 'Error fetching patients', details: error.message },
       { status: 500 }
     );
   }
-}
+}

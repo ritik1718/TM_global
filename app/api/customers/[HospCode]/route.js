@@ -1,6 +1,7 @@
 import { connectdb } from '@/database/db';
 import {Customers} from '@/models/Customers'; // CHANGED: Default import (removed curly braces)
 import HospitalData from '@/models/HospitalData';
+import Doctor from '@/models/doctors';
 import { NextResponse } from 'next/server';
 
 export async function POST(req, context) {
@@ -16,20 +17,19 @@ export async function POST(req, context) {
         const data = await req.json();
         const { 
             name, email, phone, localaddress, dob, 
-            city, state, gender, patientDR, profilePicture, allergy 
+            city, state, gender, doctorId, profilePicture, allergy 
         } = data;
 
         // 4. Validate Fields
-        if (!name || !email || !phone || !localaddress || !dob || !city || !state || !gender || !patientDR) {
+        if (!name || !email || !phone || !localaddress || !dob || !city || !state || !gender || !doctorId) {
             return NextResponse.json(
                 { message: "All fields are required" },
                 { status: 400 }
             );
         }
 
-        // 5. Find Hospital & Populate Customers
-        // We populate customers to check if this email is already registered here
-        const hospital = await HospitalData.findOne({ HospCode }).populate('customers');
+        // 5. Find Hospital
+        const hospital = await HospitalData.findOne({ HospCode });
 
         if (!hospital) {
             return NextResponse.json(
@@ -38,20 +38,7 @@ export async function POST(req, context) {
             );
         }
 
-        // 6. Check for Duplicates
-        // Use optional chaining (?.) in case a customer document is null/malformed
-        const existingCustomer = hospital.customers.find(
-            (cust) => cust?.email?.toLowerCase() === email.toLowerCase()
-        );
-        
-        if (existingCustomer) {
-            return NextResponse.json(
-                { error: "Patient already registered" }, 
-                { status: 409 }
-            );
-        }
-
-        // 7. Create New Customer
+        // 6. Create New Customer
         const newCustomer = new Customers({
             name,
             email,
@@ -63,15 +50,25 @@ export async function POST(req, context) {
             allergy,
             gender,
             appointmentStatus: "Not Approved",
-            patientDR,
-            profilePicture
+            profilePicture,
+            doctors: [doctorId]
         });
 
         const savedCustomer = await newCustomer.save();
 
-        // 8. Link to Hospital
+        // 7. Link to Hospital
         hospital.customers.push(savedCustomer._id);
         await hospital.save();
+
+        // 8. Link to Doctor
+        const doctorToUpdate = await Doctor.findById(doctorId);
+        if (doctorToUpdate) {
+            if (!doctorToUpdate.customers) {
+                doctorToUpdate.customers = [];
+            }
+            doctorToUpdate.customers.push(savedCustomer._id);
+            await doctorToUpdate.save();
+        }
 
         return NextResponse.json(
             { data: savedCustomer, message: "Form submitted successfully" },

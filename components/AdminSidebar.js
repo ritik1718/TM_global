@@ -11,6 +11,7 @@ const navItems = [
     { href: "/add-dr", icon: UserPlus, label: "Add Doctor", roles: ['admin'] },
     { href: "/manage-doctors", icon: Stethoscope, label: "Manage Doctors", roles: ['admin'] },
     { href: "/manage-staff", icon: Users, label: "Manage Staff", roles: ['admin'] },
+    { href: "/collabrator", icon: Users, label: "Collaborators", roles: ['admin', 'doctor'] },
     { href: "/setting", icon: Edit, label: "Update Prescription" },
 ];
 

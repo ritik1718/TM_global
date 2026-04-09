@@ -43,6 +43,7 @@ const PatientList = ({ auth }) => {
     const { data: session, status } = useSession();
     const [drName, setDrName] = useState('');
     const [hideCanceled, setHideCanceled] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     
     const router = useRouter();
 
@@ -272,8 +273,10 @@ const PatientList = ({ auth }) => {
 
     // Filter and sort patients
     const sortedPatients = useMemo(() => {
-        // Filter out any patients whose appointment status is "ALLDONE"
-        let filtered = patients.filter(p => p.appointmentStatus !== "ALLDONE");
+        const filtered = patients.filter((p) =>
+            p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.email.toLowerCase().includes(searchQuery.toLowerCase())
+        );
         
         const today = moment().startOf('day');
         const tomorrow = moment().add(1, 'days').startOf('day');
@@ -281,6 +284,7 @@ const PatientList = ({ auth }) => {
         const approvedPatients = filtered.filter(p => p.appointmentStatus === "Approved");
         const notApprovedPatients = filtered.filter(p => p.appointmentStatus === "Not Approved");
         const canceledPatients = filtered.filter(p => p.appointmentStatus === "CANCELED");
+        const allDonePatients = filtered.filter(p => p.appointmentStatus === "ALLDONE");
 
         const todayAppointments = approvedPatients.filter(p => p.Pdate && p.Pdate.length > 0 && moment(p.Pdate[p.Pdate.length - 1]).isSame(today, 'day'))
             .sort((a, b) => {
@@ -309,9 +313,10 @@ const PatientList = ({ auth }) => {
             tomorrowAppointments,
             otherApprovedAppointments,
             notApprovedPatients,
-            canceledPatients
+            canceledPatients,
+            allDonePatients,
         };
-    }, [patients, hideCanceled]);
+    }, [patients, searchQuery]);
 
     // Render patient card function
     const renderPatientCard = (item, isAppointmentSection = false) => {
@@ -346,7 +351,11 @@ const PatientList = ({ auth }) => {
                                             ? 'text-green-600'
                                             : appointmentStatus === 'Not Approved'
                                             ? 'text-orange-600'
-                                            : 'text-red-600'
+                                            : appointmentStatus === 'CANCELED'
+                                            ? 'text-red-600'
+                                            : appointmentStatus === 'ALLDONE'
+                                            ? 'text-blue-600'
+                                            : 'text-gray-600'
                                     }`}
                                 >
                                     {appointmentStatus}
@@ -559,6 +568,61 @@ const PatientList = ({ auth }) => {
                         </div>
                     </div>
                 )}
+
+                {appointmentStatus === "ALLDONE" && (
+                    <div className="mt-4 flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-4 border-t border-gray-200 pt-4">
+                        <div className="w-full md:w-auto flex-1">
+                            <label
+                                htmlFor={`appointment-date-${item._id}`}
+                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
+                            >
+                                Appointment Date:
+                            </label>
+                            <input
+                                type="date"
+                                id={`appointment-date-${item._id}`}
+                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
+                                value={displayDate}
+                                onChange={(e) => handleDate(email, e.target.value)}
+                            />
+                        </div>
+                        <div className="w-full md:w-auto flex-1">
+                            <label
+                                htmlFor={`appointment-time-${item._id}`}
+                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
+                            >
+                                Time:
+                            </label>
+                            <input
+                                type="time"
+                                id={`appointment-time-${item._id}`}
+                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
+                                value={displayTime}
+                                onChange={(e) => handleTime(email, e.target.value)}
+                            />
+                        </div>
+                        <div className="flex space-x-2 w-full md:w-auto flex-shrink-0">
+                            <button
+                                className="flex-1 md:flex-none px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200"
+                                onClick={(e) => postDate(email, e)}
+                            >
+                                Approve
+                            </button>
+                            <button
+                                className="flex-1 md:flex-none px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors duration-200"
+                                onClick={() => cancelAppointment(email)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="flex-1 md:flex-none px-3 py-1 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors duration-200"
+                                onClick={() => deleteCustomer(email)}
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         );
     };
@@ -594,7 +658,7 @@ const PatientList = ({ auth }) => {
                 pauseOnHover
             />
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-                <h1 className="text-2xl font-bold mb-4 md:mb-0 text-gray-800">Patients ...Only Approved</h1>
+                <h1 className="text-2xl font-bold mb-4 md:mb-0 text-gray-800">Patients & Appointments</h1>
                 <div className="flex items-center space-x-4">
                     {drName && <p className="text-lg text-gray-600">Welcome, Dr. {drName}</p>}
                     <Link href={"/createPatient"}>
@@ -610,6 +674,8 @@ const PatientList = ({ auth }) => {
                 type="text"
                 placeholder="Search patients..."
                 className="border rounded px-3 py-2 w-full mb-6 focus:ring-blue-500 focus:border-blue-500"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
             />
 
             <div className="mb-4 flex items-center space-x-2">
@@ -684,6 +750,16 @@ const PatientList = ({ auth }) => {
                             <h2 className="text-xl font-semibold text-gray-800 mb-3">Canceled Appointments ❌</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.canceledPatients.map((item) => renderPatientCard(item))}
+                            </div>
+                            <hr className="my-6 border-gray-200" />
+                        </>
+                    )}
+
+                    {sortedPatients.allDonePatients.length > 0 && (
+                        <>
+                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Completed Appointments ✅</h2>
+                            <div className="space-y-4 mb-6">
+                                {sortedPatients.allDonePatients.map((item) => renderPatientCard(item))}
                             </div>
                         </>
                     )}

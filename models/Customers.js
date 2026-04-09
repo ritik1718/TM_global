@@ -16,10 +16,6 @@ const CustomerSchema = new Schema({
     profilePicture:{
         type:String,
     },
-    patientDR:{
-        type: String,
-        required:true,
-    },
     gender: {
         type: String,
         required: true
@@ -97,7 +93,20 @@ prescriptionPDF: {
         ],
         default: []
     },
+
+    invitations: {
+        type: [String],
+        default: []
+    },
+
+    doctors: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Doctor',
+        default: []
+    }]
 })
 
 export const Customers =
-    mongoose.models.Customers || mongoose.model('Customers', CustomerSchema)
+    mongoose.models.Customers || mongoose.model('Customers', CustomerSchema);
+
+export default Customers;
