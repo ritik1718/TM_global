@@ -3,12 +3,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import Link from 'next/link';
-import { User, ClipboardList, Stethoscope, Settings, UserPlus, Pill, Edit, BarChart3, Monitor, EyeOff, Eye, CheckSquare } from "lucide-react";
+import { User, ClipboardList, Stethoscope, Settings, UserPlus, Pill, Edit, BarChart3, Monitor, EyeOff, Eye, CheckSquare, Brain, CalendarClock, Check, X, ChevronLeft, Clock, Zap, Sparkles, Users } from "lucide-react";
 import moment from 'moment';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/AdminSidebar';
+import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 
 // Helper function to call the Cloudinary delete API
@@ -44,7 +45,21 @@ const PatientList = ({ auth }) => {
     const [drName, setDrName] = useState('');
     const [hideCanceled, setHideCanceled] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    
+
+    // Smart Scheduler state
+    const [showScheduler, setShowScheduler] = useState(false);
+    const [schedulerConfig, setSchedulerConfig] = useState({
+        scheduleDate: moment().add(1, 'days').format('YYYY-MM-DD'),
+        startTime: '09:00',
+        maxPatients: 10,
+        workingHours: 2,
+        gapMinutes: 15,
+    });
+    const [scheduledSlots, setScheduledSlots] = useState([]);
+    const [schedulerStep, setSchedulerStep] = useState('config');
+    const [doctorData, setDoctorData] = useState(null);
+    const [submitProgress, setSubmitProgress] = useState({ current: 0, total: 0 });
+
     const router = useRouter();
 
     // Callback to fetch all patient data
@@ -99,6 +114,34 @@ const PatientList = ({ auth }) => {
         }
     }, [hospCode, hospCodeLoading, status, router]);
 
+    // Fetch doctor data for scheduler defaults
+    useEffect(() => {
+        const fetchDoctorData = async () => {
+            if (status === 'authenticated' && session?.user?.email && hospCode) {
+                try {
+                    const res = await fetch(`/api/get-single-dr/${hospCode}/${encodeURIComponent(session.user.email)}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.success && data.data) {
+                            setDoctorData(data.data);
+                            setDrName(data.data.name);
+                            // Set scheduler defaults from doctor availability
+                            if (data.data.availability?.timeSlots?.[0]) {
+                                const startTime = data.data.availability.timeSlots[0].split('-')[0];
+                                if (startTime) {
+                                    setSchedulerConfig(prev => ({ ...prev, startTime }));
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error fetching doctor data:", error);
+                }
+            }
+        };
+        fetchDoctorData();
+    }, [status, session, hospCode]);
+
     // Function to calculate age from DOB
     const calculateAge = (dob) => {
         if (!dob) return 'N/A';
@@ -106,6 +149,160 @@ const PatientList = ({ auth }) => {
         const today = moment();
         return today.diff(birthDate, 'years');
     };
+
+    // ===================== SMART SCHEDULER FUNCTIONS =====================
+
+    // Generate schedule using priority algorithm
+    const generateSchedule = (config) => {
+        const { scheduleDate, startTime, maxPatients, workingHours, gapMinutes } = config;
+
+        // Get eligible patients (Not Approved and Approved)
+        const eligible = patients.filter(p => p.appointmentStatus === "Not Approved" || p.appointmentStatus === "Approved");
+
+        if (eligible.length === 0) {
+            toast.info("No pending patients available to schedule.");
+            return [];
+        }
+
+        // Calculate how many slots available
+        const totalMinutes = workingHours * 60;
+        const maxFittable = Math.floor(totalMinutes / gapMinutes);
+        const limit = Math.min(maxPatients, maxFittable, eligible.length);
+
+        if (limit <= 0) {
+            toast.error("Cannot fit any appointments with current settings.");
+            return [];
+        }
+
+        // Score each patient
+        const now = moment();
+        const scheduleMoment = moment(scheduleDate);
+
+        const scored = eligible.map(patient => {
+            const regDate = moment(patient.date || patient.createdAt);
+            const daysSinceReg = Math.max(0, now.diff(regDate, 'days'));
+
+            const preferredMatch = patient.PatientDate?.some(d =>
+                moment(d).isSame(scheduleMoment, 'day')
+            ) || false;
+
+            const hasBeenRescheduled = (patient.Pdate && patient.Pdate.length > 0) || false;
+
+            const age = calculateAge(patient.dob);
+            const numericAge = typeof age === 'number' ? age : 0;
+
+            const score = (daysSinceReg * 10)
+                + (preferredMatch ? 500 : 0)
+                + (hasBeenRescheduled ? 200 : 0)
+                + numericAge;
+
+            return { patient, score, daysSinceReg, preferredMatch, hasBeenRescheduled, age: numericAge };
+        });
+
+        // Sort by score descending; ties broken by earlier registration
+        scored.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return moment(a.patient.date).valueOf() - moment(b.patient.date).valueOf();
+        });
+
+        // Take top N
+        const selected = scored.slice(0, limit);
+
+        // Assign time slots
+        const [startH, startM] = startTime.split(':').map(Number);
+        const baseTime = moment(scheduleDate).hour(startH).minute(startM);
+
+        return selected.map((item, index) => ({
+            patient: item.patient,
+            assignedDate: moment(scheduleDate).format('YYYY-MM-DD'),
+            assignedTime: moment(baseTime).add(index * gapMinutes, 'minutes').format('HH:mm'),
+            selected: true,
+            priorityScore: item.score,
+            preferredMatch: item.preferredMatch,
+            hasBeenRescheduled: item.hasBeenRescheduled,
+            daysSinceReg: item.daysSinceReg,
+            age: item.age,
+        }));
+    };
+
+    // Run the scheduler
+    const handleRunScheduler = () => {
+        const slots = generateSchedule(schedulerConfig);
+        if (slots.length > 0) {
+            setScheduledSlots(slots);
+            setSchedulerStep('review');
+        }
+    };
+
+    // Toggle individual slot selection
+    const toggleSlotSelection = (index) => {
+        setScheduledSlots(prev => prev.map((slot, i) =>
+            i === index ? { ...slot, selected: !slot.selected } : slot
+        ));
+    };
+
+    // Toggle all slots
+    const toggleAllSlots = (selectAll) => {
+        setScheduledSlots(prev => prev.map(slot => ({ ...slot, selected: selectAll })));
+    };
+
+    // Submit scheduled appointments
+    const handleSubmitSchedule = async () => {
+        const selectedSlots = scheduledSlots.filter(s => s.selected);
+        if (selectedSlots.length === 0) {
+            toast.error("No patients selected for scheduling.");
+            return;
+        }
+
+        setSchedulerStep('submitting');
+        setSubmitProgress({ current: 0, total: selectedSlots.length });
+
+        let successCount = 0;
+        let failCount = 0;
+
+        for (let i = 0; i < selectedSlots.length; i++) {
+            const slot = selectedSlots[i];
+            try {
+                const res = await fetch(`/api/customerdate/${hospCode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: slot.patient.email,
+                        date: slot.assignedDate,
+                        time: slot.assignedTime,
+                        appointmentStatus: "Approved"
+                    }),
+                });
+                const data = await res.json();
+                if (data.error) {
+                    failCount++;
+                } else {
+                    successCount++;
+                }
+            } catch (error) {
+                console.error(`Failed to schedule ${slot.patient.name}:`, error);
+                failCount++;
+            }
+            setSubmitProgress({ current: i + 1, total: selectedSlots.length });
+        }
+
+        if (successCount > 0) {
+            toast.success(`Successfully scheduled ${successCount} patient${successCount > 1 ? 's' : ''}!`);
+        }
+        if (failCount > 0) {
+            toast.error(`Failed to schedule ${failCount} patient${failCount > 1 ? 's' : ''}.`);
+        }
+
+        // Refresh and reset
+        fetchPatients();
+        setTimeout(() => {
+            setShowScheduler(false);
+            setSchedulerStep('config');
+            setScheduledSlots([]);
+        }, 2000);
+    };
+
+    // ===================== END SCHEDULER FUNCTIONS =====================
 
     // Handle appointment date input change
     const handleDate = (email, value) => {
@@ -627,14 +824,285 @@ const PatientList = ({ auth }) => {
         );
     };
 
+    // ===================== SMART SCHEDULER UI =====================
+    const renderSchedulerPanel = () => {
+        if (!showScheduler) return null;
+        const eligibleCount = patients.filter(p => p.appointmentStatus === "Not Approved" || p.appointmentStatus === "Approved").length;
+        const canSchedule = Math.min(schedulerConfig.maxPatients, Math.floor((schedulerConfig.workingHours * 60) / schedulerConfig.gapMinutes));
+        const endTime = moment(schedulerConfig.scheduleDate + ' ' + schedulerConfig.startTime).add(schedulerConfig.workingHours, 'hours').format('HH:mm');
+
+        return (
+            <div
+                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+                onClick={(e) => { if (e.target === e.currentTarget) { setShowScheduler(false); setSchedulerStep('config'); setScheduledSlots([]); }}}
+            >
+                <style>{`@keyframes schedulerSlideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
+                <div
+                    className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
+                    style={{ animation: 'schedulerSlideUp 0.3s ease-out' }}
+                >
+                    {/* Gradient Header */}
+                    <div className="bg-gradient-to-r from-[#019863] to-[#01b075] px-6 py-5 flex items-center justify-between flex-shrink-0">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+                                <Brain className="text-white" size={24} />
+                            </div>
+                            <div>
+                                <h2 className="text-xl font-bold text-white tracking-tight">Smart Scheduler</h2>
+                                <p className="text-green-100 text-sm">
+                                    {schedulerStep === 'config' && `${eligibleCount} pending patient${eligibleCount !== 1 ? 's' : ''} available`}
+                                    {schedulerStep === 'review' && 'Review & confirm schedule'}
+                                    {schedulerStep === 'submitting' && 'Applying schedule...'}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => { setShowScheduler(false); setSchedulerStep('config'); setScheduledSlots([]); }}
+                            className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-lg transition-all"
+                        >
+                            <X size={20} />
+                        </button>
+                    </div>
+
+                    {/* Content Area */}
+                    <div className="overflow-y-auto flex-1 p-6">
+                        {/* ====== CONFIG STEP ====== */}
+                        {schedulerStep === 'config' && (
+                            <div className="space-y-6">
+                                {/* Info box */}
+                                <div className="bg-green-50/70 border border-green-200 rounded-xl p-4">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <Sparkles size={18} className="text-[#019863]" />
+                                        <h3 className="font-semibold text-green-800">How it works</h3>
+                                    </div>
+                                    <p className="text-green-700 text-sm leading-relaxed">
+                                        The scheduler prioritizes patients based on: registration date (first-come first-served),
+                                        preferred appointment dates, rescheduling history, and age. Configure your session and generate
+                                        the optimal schedule with one click.
+                                    </p>
+                                </div>
+
+                                {/* Config inputs */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            <CalendarClock size={14} className="inline mr-1" /> Schedule Date
+                                        </label>
+                                        <input type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-[#019863] focus:border-[#019863] transition-all" value={schedulerConfig.scheduleDate} onChange={(e) => setSchedulerConfig(prev => ({ ...prev, scheduleDate: e.target.value }))} />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            <Clock size={14} className="inline mr-1" /> Start Time
+                                        </label>
+                                        <input type="time" className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-[#019863] focus:border-[#019863] transition-all" value={schedulerConfig.startTime} onChange={(e) => setSchedulerConfig(prev => ({ ...prev, startTime: e.target.value }))} />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            <Users size={14} className="inline mr-1" /> Max Patients
+                                        </label>
+                                        <input type="number" min="1" max="50" className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-[#019863] focus:border-[#019863] transition-all" value={schedulerConfig.maxPatients} onChange={(e) => setSchedulerConfig(prev => ({ ...prev, maxPatients: parseInt(e.target.value) || 1 }))} />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            <Clock size={14} className="inline mr-1" /> Working Hours
+                                        </label>
+                                        <input type="number" min="0.5" max="12" step="0.5" className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-[#019863] focus:border-[#019863] transition-all" value={schedulerConfig.workingHours} onChange={(e) => setSchedulerConfig(prev => ({ ...prev, workingHours: parseFloat(e.target.value) || 1 }))} />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            <Zap size={14} className="inline mr-1" /> Gap Between Patients (minutes)
+                                        </label>
+                                        <input type="number" min="5" max="120" step="5" className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-[#019863] focus:border-[#019863] transition-all" value={schedulerConfig.gapMinutes} onChange={(e) => setSchedulerConfig(prev => ({ ...prev, gapMinutes: parseInt(e.target.value) || 5 }))} />
+                                    </div>
+                                </div>
+
+                                {/* Session preview */}
+                                <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                                    <h4 className="font-medium text-gray-700 mb-3">Session Preview</h4>
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                                        <div className="bg-white rounded-lg p-3 border border-green-100 shadow-sm">
+                                            <p className="text-2xl font-bold text-[#019863]">{eligibleCount}</p>
+                                            <p className="text-xs text-gray-500 mt-1">Pending</p>
+                                        </div>
+                                        <div className="bg-white rounded-lg p-3 border border-green-100 shadow-sm">
+                                            <p className="text-2xl font-bold text-[#01b075]">{Math.min(canSchedule, eligibleCount)}</p>
+                                            <p className="text-xs text-gray-500 mt-1">Will Schedule</p>
+                                        </div>
+                                        <div className="bg-white rounded-lg p-3 border border-green-100 shadow-sm">
+                                            <p className="text-2xl font-bold text-gray-700">{schedulerConfig.startTime}</p>
+                                            <p className="text-xs text-gray-500 mt-1">Start</p>
+                                        </div>
+                                        <div className="bg-white rounded-lg p-3 border border-green-100 shadow-sm">
+                                            <p className="text-2xl font-bold text-gray-700">{endTime}</p>
+                                            <p className="text-xs text-gray-500 mt-1">End</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Generate button */}
+                                <button
+                                    onClick={handleRunScheduler}
+                                    disabled={eligibleCount === 0}
+                                    className="w-full py-3 bg-[#019863] text-white font-semibold rounded-xl hover:bg-[#017a4f] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 text-lg"
+                                >
+                                    <Sparkles size={20} />
+                                    Generate Schedule
+                                </button>
+                            </div>
+                        )}
+
+                        {/* ====== REVIEW STEP ====== */}
+                        {schedulerStep === 'review' && (
+                            <div className="space-y-4">
+                                {/* Summary bar */}
+                                <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-4">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                        <div>
+                                            <h3 className="font-semibold text-green-800">
+                                                {scheduledSlots.length} patient{scheduledSlots.length !== 1 ? 's' : ''} scheduled for {moment(schedulerConfig.scheduleDate).format('ddd, DD MMM YYYY')}
+                                            </h3>
+                                            <p className="text-green-700 text-sm">
+                                                {schedulerConfig.startTime} — {scheduledSlots.length > 0 ? scheduledSlots[scheduledSlots.length - 1].assignedTime : ''} &bull; {scheduledSlots.filter(s => s.selected).length} selected
+                                            </p>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <button onClick={() => toggleAllSlots(true)} className="text-sm px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium">
+                                                Select All
+                                            </button>
+                                            <button onClick={() => toggleAllSlots(false)} className="text-sm px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium">
+                                                Deselect All
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Patient Cards */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {scheduledSlots.map((slot, index) => (
+                                        <div
+                                            key={slot.patient._id || slot.patient.email}
+                                            onClick={() => toggleSlotSelection(index)}
+                                            className={`relative cursor-pointer rounded-xl border-2 p-4 transition-all duration-200 hover:shadow-md ${slot.selected ? 'border-green-500 bg-green-50/50 shadow-sm' : 'border-gray-200 bg-gray-50/50 opacity-60'}`}
+                                        >
+                                            {/* Selection circle */}
+                                            <div className="absolute top-3 right-3">
+                                                {slot.selected ? (
+                                                    <div className="w-7 h-7 bg-green-500 rounded-full flex items-center justify-center shadow-sm">
+                                                        <Check size={16} className="text-white" />
+                                                    </div>
+                                                ) : (
+                                                    <div className="w-7 h-7 border-2 border-gray-300 rounded-full bg-white"></div>
+                                                )}
+                                            </div>
+
+                                            {/* Time badge */}
+                                            <div className="inline-flex items-center gap-1.5 bg-green-100 text-[#019863] text-sm font-bold px-2.5 py-1 rounded-lg mb-3">
+                                                <Clock size={14} />
+                                                {slot.assignedTime}
+                                            </div>
+
+                                            {/* Patient info */}
+                                            <div className="flex items-center gap-3 mb-3">
+                                                <img
+                                                    src={slot.patient.profilePicture || 'https://placehold.co/40x40/E0E0E0/6C6C6C?text=P'}
+                                                    alt={slot.patient.name}
+                                                    className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-sm"
+                                                />
+                                                <div className="min-w-0 flex-1 pr-8">
+                                                    <p className="font-semibold text-gray-800 truncate">{slot.patient.name}</p>
+                                                    <p className="text-gray-500 text-xs truncate">{slot.patient.email}</p>
+                                                </div>
+                                            </div>
+
+                                            {/* Meta */}
+                                            <div className="flex items-center gap-2 text-xs text-gray-600 mb-2">
+                                                <span>Age: {slot.age}</span>
+                                                <span>&bull;</span>
+                                                <span>{slot.patient.gender}</span>
+                                                <span>&bull;</span>
+                                                <span>Priority: {slot.priorityScore}</span>
+                                            </div>
+
+                                            {/* Badges */}
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {slot.preferredMatch && (
+                                                    <span className="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">📅 Preferred Date</span>
+                                                )}
+                                                {slot.hasBeenRescheduled && (
+                                                    <span className="inline-flex items-center gap-1 text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-medium">🔄 Rescheduled</span>
+                                                )}
+                                                {slot.daysSinceReg > 7 && (
+                                                    <span className="inline-flex items-center gap-1 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">⏰ Waiting {slot.daysSinceReg}d</span>
+                                                )}
+                                                {slot.age >= 60 && (
+                                                    <span className="inline-flex items-center gap-1 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-medium">👴 Senior</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Action bar */}
+                                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-200">
+                                    <button
+                                        onClick={() => { setSchedulerStep('config'); setScheduledSlots([]); }}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-all font-medium"
+                                    >
+                                        <ChevronLeft size={18} /> Back
+                                    </button>
+                                    <button
+                                        onClick={() => { setShowScheduler(false); setSchedulerStep('config'); setScheduledSlots([]); }}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 transition-all font-medium"
+                                    >
+                                        <X size={18} /> Reject All
+                                    </button>
+                                    <button
+                                        onClick={handleSubmitSchedule}
+                                        disabled={scheduledSlots.filter(s => s.selected).length === 0}
+                                        className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
+                                    >
+                                        <Check size={18} /> Confirm & Approve ({scheduledSlots.filter(s => s.selected).length})
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ====== SUBMITTING STEP ====== */}
+                        {schedulerStep === 'submitting' && (
+                            <div className="flex flex-col items-center justify-center py-16 space-y-6">
+                                {submitProgress.current < submitProgress.total ? (
+                                    <Loader variant="section" color="green" size="lg" message="Scheduling Appointments..." />
+                                ) : (
+                                    <div className="w-20 h-20 rounded-full bg-[#019863] flex items-center justify-center shadow-xl">
+                                        <Check size={36} className="text-white" />
+                                    </div>
+                                )}
+                                {submitProgress.current >= submitProgress.total && (
+                                    <h3 className="text-xl font-bold text-green-700">Schedule Complete!</h3>
+                                )}
+                                <p className="text-gray-500">
+                                    {submitProgress.current} / {submitProgress.total} patients processed
+                                </p>
+                                <div className="w-full max-w-sm bg-gray-200 rounded-full h-3 overflow-hidden">
+                                    <div
+                                        className="h-full bg-[#019863] rounded-full transition-all duration-500 ease-out"
+                                        style={{ width: `${submitProgress.total > 0 ? (submitProgress.current / submitProgress.total) * 100 : 0}%` }}
+                                    ></div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+    // ===================== END SCHEDULER UI =====================
+
     // Loading state
     if (status === 'loading' || hospCodeLoading) {
         return (
-            <div className="flex-1 p-4 md:p-6 bg-gray-50 flex justify-center items-center">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p className="text-xl text-gray-600">Loading patients...</p>
-                </div>
+            <div className="flex-1 p-4 md:p-6 bg-gray-50">
+                <Loader variant="section" color="green" size="lg" message="Loading patients..." />
             </div>
         );
     }
@@ -657,6 +1125,7 @@ const PatientList = ({ auth }) => {
                 draggable
                 pauseOnHover
             />
+            {renderSchedulerPanel()}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
                 <h1 className="text-2xl font-bold mb-4 md:mb-0 text-gray-800">Patients & Appointments</h1>
                 <div className="flex items-center space-x-4">
@@ -667,6 +1136,13 @@ const PatientList = ({ auth }) => {
                             Create Patient
                         </button>
                     </Link>
+                    <button
+                        onClick={() => setShowScheduler(true)}
+                        className="flex items-center gap-2 bg-[#019863] text-white px-4 py-2 rounded-md hover:bg-[#017a4f] transition-all duration-200 shadow-md hover:shadow-lg"
+                    >
+                        <Brain size={18} />
+                        Smart Schedule
+                    </button>
                 </div>
             </div>
 
@@ -790,33 +1266,7 @@ const Dashboard = () => {
     }, [session, status, router]);
 
     if (status === "loading" || !auth) {
-        return (
-            <div className="flex justify-center items-center min-h-screen">
-                <div className="text-center">
-                    <svg
-                        className="animate-spin h-12 w-12 text-green-500 mx-auto mb-4"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                    >
-                        <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                        ></circle>
-                        <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8v8H4z"
-                        ></path>
-                    </svg>
-                    <p className="text-green-500 font-semibold text-lg">Loading Dashboard...</p>
-                </div>
-            </div>
-        );
+        return <Loader variant="fullpage" color="green" message="Loading Dashboard..." />;
     }
 
     const userRole = session.user.role;
