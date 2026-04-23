@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import twilio from 'twilio';
+import { withAuth } from '@/app/lib/authMiddleware';
 import moment from 'moment';
 
 // Log variables as soon as the file is loaded
@@ -19,7 +20,7 @@ if (!accountSid || !authToken || !twilioPhoneNumber) {
 
 const client = twilio(accountSid, authToken);
 
-export async function POST(req) {
+export const POST = withAuth(async (req) => {
   try {
     const { to, date, time } = await req.json();
 
@@ -51,4 +52,4 @@ Please arrive 15 minutes early. We look forward to seeing you!`;
     const errorMessage = error.message || 'An unknown error occurred while sending the message.';
     return NextResponse.json({ error: 'Failed to send WhatsApp message', details: errorMessage }, { status: 500 });
   }
-}
+}, { allowedRoles: ['admin', 'doctor', 'receptionist'] });

@@ -6,25 +6,19 @@ import { Customers } from '@/models/Customers';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function POST(req, context) {
+export const POST = withAuth(async (req, context) => {
     try {
         // 1. Connect to Database
         await connectdb();
 
-        // 2. Get Session
+        // 2. Session handled by withAuth but we might need it for user data
         const mockRes = {
             getHeader: (name) => undefined,
             setHeader: (name, value) => {},
         };
         const session = await getServerSession(req, mockRes, authOptions);
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { message: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
 
         // 3. Get code from params
         const { code } = await context.params;
@@ -117,4 +111,4 @@ export async function POST(req, context) {
             { status: 500 }
         );
     }
-}
+}, { allowedRoles: ['doctor', 'admin'] });

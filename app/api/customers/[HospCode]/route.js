@@ -3,8 +3,9 @@ import {Customers} from '@/models/Customers'; // CHANGED: Default import (remove
 import HospitalData from '@/models/HospitalData';
 import Doctor from '@/models/doctors';
 import { NextResponse } from 'next/server';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function POST(req, context) {
+export const POST = withAuth(async (req, context) => {
     try {
         // 1. Connect to Database
         await connectdb();
@@ -82,4 +83,4 @@ export async function POST(req, context) {
             { status: 500 }
         );
     }
-}
+}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician','guest'] });

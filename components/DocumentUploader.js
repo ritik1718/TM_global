@@ -199,7 +199,7 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
     };
 
     return (
-        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
+        <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] w-full mb-6">
             {/* Full Screen Image Viewer Modal */}
             {viewingImage && (
                 <div 
@@ -252,10 +252,10 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
                 </div>
             )}
             
-            <h2 className="text-lg font-bold mb-4 text-gray-900">Patient Documents</h2>
+            <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-4">Patient Documents</h3>
             
             <div className="mb-6">
-                <h3 className="text-md font-semibold text-gray-700 mb-2">
+                <h3 className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-4 px-1">
                     Existing Documents ({existingDocuments.length} / 12)
                 </h3>
                 {existingDocuments.length > 0 ? (
@@ -293,7 +293,7 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
 
             {existingDocuments.length < 12 && (
                 <form onSubmit={handleSubmit}>
-                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                    <div className="border border-dashed border-gray-300 bg-white rounded-2xl p-6 text-center shadow-sm">
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                              {/* Hidden file input for standard uploads */}
                              <input id="file-upload" name="file-upload" type="file" className="sr-only" multiple onChange={handleFileChange} accept="image/*,.pdf" ref={fileInputRef} />
@@ -301,11 +301,11 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
                              {/* Hidden file input for camera capture */}
                              <input id="camera-upload" name="camera-upload" type="file" className="sr-only" accept="image/*" capture="environment" onChange={handlePhotoCapture} ref={cameraInputRef} />
 
-                             <button type="button" onClick={triggerFileUpload} className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors">
-                                <Upload size={16} /> Upload from Device
+                             <button type="button" onClick={triggerFileUpload} className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md hover:bg-emerald-500 hover:shadow-lg transition-all active:scale-[0.98]">
+                                <Upload size={18} /> Upload from Device
                             </button>
-                             <button type="button" onClick={triggerCamera} className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gray-700 text-white font-semibold hover:bg-gray-800 transition-colors">
-                                <Camera size={16} /> Use Camera
+                             <button type="button" onClick={triggerCamera} className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 hover:border-emerald-200 hover:bg-emerald-50 text-gray-700 rounded-xl text-sm font-semibold transition-all shadow-sm">
+                                <Camera size={18} /> Use Camera
                             </button>
                         </div>
                          <p className="text-xs leading-5 text-gray-600 mt-4">You can add {12 - (existingDocuments.length + files.length)} more files.</p>
@@ -314,19 +314,19 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
                     {files.length > 0 && (
                         <div className="mt-6 space-y-4">
                             {files.map((file, index) => (
-                                <div key={index} className="flex items-center gap-4 p-2 border rounded-lg">
-                                    <FileText className="h-6 w-6 text-gray-500 flex-shrink-0" />
-                                    <div className="flex-grow">
-                                        <p className="text-sm font-medium text-gray-900 truncate">{file.name}</p>
+                                <div key={index} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+                                    <FileText className="h-6 w-6 text-emerald-500 flex-shrink-0" />
+                                    <div className="flex-grow min-w-0">
+                                        <p className="text-sm font-bold text-gray-700 truncate">{file.name}</p>
                                         <input
                                             type="text"
                                             placeholder="Add a note..."
                                             value={notes[index] || ''}
                                             onChange={(e) => handleNoteChange(index, e.target.value)}
-                                            className="w-full text-xs p-1 mt-1 border rounded"
+                                            className="w-full text-sm px-3 py-2 mt-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white transition-all min-w-0"
                                         />
                                     </div>
-                                    <button type="button" onClick={() => removeFile(index)} className="text-red-500 hover:text-red-700">
+                                    <button type="button" onClick={() => removeFile(index)} className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0">
                                         <X className="h-5 w-5" />
                                     </button>
                                 </div>
@@ -339,8 +339,7 @@ export default function DocumentUploader({ patientEmail, hospCode, existingDocum
                     <div className="mt-6">
                         <button
                             type="submit"
-                            disabled={isProcessing || files.length === 0}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md hover:bg-emerald-500 hover:shadow-lg transition-all active:scale-[0.98] disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed"
                         >
                             {isProcessing ? <Loader2 className="animate-spin h-5 w-5" /> : null}
                             {isProcessing ? 'Processing...' : `Upload ${files.length} File(s)`}

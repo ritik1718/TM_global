@@ -2,16 +2,11 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { connectdb } from '@/database/db';
 import Invitation from '@/models/Invitation';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function GET(req) {
+export const GET = withAuth(async (req) => {
     try {
         const session = await getServerSession(authOptions);
-        if (!session) {
-            return new Response(JSON.stringify({ message: 'Unauthorized' }), {
-                status: 401,
-                headers: { 'Content-Type': 'application/json' }
-            });
-        }
 
         await connectdb();
 
@@ -38,4 +33,4 @@ export async function GET(req) {
             { status: 500, headers: { 'Content-Type': 'application/json' } }
         );
     }
-}
+}, { allowedRoles: ['doctor', 'admin'] });

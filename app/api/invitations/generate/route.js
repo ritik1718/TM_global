@@ -4,6 +4,7 @@ import Customers from '@/models/Customers';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { withAuth } from '@/app/lib/authMiddleware';
 
 // Generate random invitation code
 function generateInvitationCode() {
@@ -15,24 +16,17 @@ function generateInvitationCode() {
     return code;
 }
 
-export async function POST(req) {
+export const POST = withAuth(async (req) => {
     try {
         // 1. Connect to Database
         await connectdb();
 
-        // 2. Get Session
+        // Session is handled by withAuth but we might need it for user data
         const mockRes = {
             getHeader: (name) => undefined,
             setHeader: (name, value) => {},
         };
         const session = await getServerSession(req, mockRes, authOptions);
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { message: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
 
         // 3. Parse Body
         const data = await req.json();
@@ -113,4 +107,4 @@ export async function POST(req) {
             { status: 500 }
         );
     }
-}
+}, { allowedRoles: ['doctor', 'admin'] });

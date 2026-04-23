@@ -525,301 +525,147 @@ const PatientList = ({ auth }) => {
         const displayTime = currentDateTime.time !== undefined ? currentDateTime.time : (Ptime && Ptime.length > 0 ? Ptime[Ptime.length - 1] : '');
 
         return (
-            <div key={item._id || email} className="p-4 border rounded-lg bg-white shadow-sm">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center space-y-4 md:space-y-0">
-                    <div className="flex items-start md:items-center space-x-4">
-                        <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
-                            <img
-                                src={profilePicture || 'https://placehold.co/48x48/E0E0E0/6C6C6C?text=P'}
-                                alt={name}
-                                className="w-12 h-12 rounded-full object-cover"
-                            />
-                        </Link>
-                        <div>
-                            <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
-                                <p className="font-semibold text-gray-800">{name}</p>
+            <div key={item._id || email} className="group bg-white rounded-2xl border border-gray-200 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-300 overflow-visible relative flex flex-col h-full w-full">
+                <div className="p-4 sm:p-5 relative z-20 flex flex-col h-full w-full">
+                    {/* Top Row: Info + Top Actions */}
+                    <div className="flex flex-col xl:flex-row justify-between items-start xl:items-start gap-4 xl:gap-0 w-full">
+                        {/* Avatar & Patient Info */}
+                        <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0 w-full pr-0 xl:pr-4">
+                            <Link href={`/PatientDashboard/${encodeURIComponent(email)}`} className="shrink-0 relative">
+                                <img
+                                    src={profilePicture || 'https://placehold.co/48x48/E0E0E0/6C6C6C?text=P'}
+                                    alt={name}
+                                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-gray-100 shadow-sm group-hover:border-emerald-300 transition-all"
+                                />
                             </Link>
-                            <p className="text-gray-500 text-sm break-all">{email} &bull; {phone}</p>
-                            <p className="text-gray-600 text-sm">
-                                Age: {age} &bull; Gender: {gender} &bull; Status:{' '}
-                                <span
-                                    className={`font-medium ${
-                                        appointmentStatus === 'Approved'
-                                            ? 'text-green-600'
-                                            : appointmentStatus === 'Not Approved'
-                                            ? 'text-orange-600'
-                                            : appointmentStatus === 'CANCELED'
-                                            ? 'text-red-600'
-                                            : appointmentStatus === 'ALLDONE'
-                                            ? 'text-blue-600'
-                                            : 'text-gray-600'
-                                    }`}
-                                >
-                                    {appointmentStatus}
-                                </span>
-                            </p>
-
-                            {/* Preferred dates */}
-                            {PatientDate && PatientDate.length > 0 && (
-                                <p className="text-sm mt-1">
-                                    <span className="font-semibold text-gray-700">Preferred Dates: </span>
-                                    <span className="text-blue-600 font-medium">
-                                        {PatientDate.map(date =>
-                                            moment(date).format('DD MMM YYYY')
-                                        ).join(' | ')}
+                            <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+                                <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
+                                    <h3 className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors line-clamp-1 text-base sm:text-lg" title={name}>
+                                        {name}
+                                    </h3>
+                                </Link>
+                                <div className="flex flex-col sm:flex-row sm:items-center text-[12px] sm:text-sm text-gray-500 font-medium mb-1.5 gap-1 sm:gap-2">
+                                    <span className="truncate text-ellipsis overflow-hidden block" title={email}>{email}</span>
+                                    <span className="hidden sm:inline text-gray-300">&bull;</span>
+                                    <span className="shrink-0">{phone}</span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider bg-gray-50 text-gray-600 border border-gray-100">
+                                        Age: {age}
                                     </span>
-                                </p>
-                            )}
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider bg-gray-50 text-gray-600 border border-gray-100">
+                                        {gender}
+                                    </span>
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider border ${
+                                        appointmentStatus === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 
+                                        appointmentStatus === 'Not Approved' ? 'bg-orange-50 text-orange-700 border-orange-100' : 
+                                        appointmentStatus === 'CANCELED' ? 'bg-red-50 text-red-700 border-red-100' : 
+                                        appointmentStatus === 'ALLDONE' ? 'bg-blue-50 text-blue-700 border-blue-100' : 
+                                        'bg-gray-50 text-gray-700 border-gray-200'
+                                    }`}>
+                                        {appointmentStatus}
+                                    </span>
+                                </div>
+                                {/* Preferred dates */}
+                                {PatientDate && PatientDate.length > 0 && (
+                                    <p className="text-xs mt-1 font-medium text-gray-500">
+                                        <span className="text-[10px] uppercase font-bold text-gray-400">Pref: </span>
+                                        <span className="text-emerald-600 font-bold">
+                                            {PatientDate.map(date => moment(date).format('DD MMM')).join(' • ')}
+                                        </span>
+                                    </p>
+                                )}
+                                {isAppointmentSection && displayDate && displayTime && (
+                                    <p className="text-xs mt-1.5 font-bold text-gray-700 flex items-center gap-1.5 bg-gray-50 w-max px-2 py-1 rounded-md border border-gray-100">
+                                        <Clock size={12} className="text-emerald-500" />
+                                        {moment(displayDate).format('DD MMM YYYY')} • {displayTime}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
 
-                            {isAppointmentSection && displayDate && displayTime && (
-                                <p className="text-gray-600 text-sm">
-                                    Appointment: {moment(displayDate).format('DD MMM YYYY')} at {displayTime}
-                                </p>
-                            )}
+                        {/* Top Right Actions (Prescription, Edit) */}
+                        <div className="flex flex-row flex-nowrap lg:flex-wrap gap-2 w-full xl:w-auto mt-2 xl:mt-0 flex-shrink-0 justify-start xl:justify-end">
+                            <Link href={`/prescription/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
+                                <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
+                                    <Pill size={14} /> <span>Prescription</span>
+                                </button>
+                            </Link>
+                            <Link href={`/editCustByDoct/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
+                                <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
+                                    <Edit size={14} /> <span>Edit</span>
+                                </button>
+                            </Link>
                         </div>
                     </div>
-                    <div className="flex flex-row space-x-2 w-full md:w-auto">
-                        <Link
-                            href={`/prescription/${encodeURIComponent(email)}`}
-                            className="w-full md:w-auto"
-                        >
-                            <button className="w-full md:w-auto flex items-center justify-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 focus:ring-2 focus:ring-gray-300 transition-colors duration-200">
-                                <Pill size={18} /> <span className="hidden md:inline">Prescription</span>
-                            </button>
-                        </Link>
-                        <Link
-                            href={`/editCustByDoct/${encodeURIComponent(email)}`}
-                            className="w-full md:w-auto"
-                        >
-                            <button className="w-full md:w-auto flex items-center justify-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 focus:ring-2 focus:ring-gray-300 transition-colors duration-200">
-                                <Edit size={18} /> <span className="hidden md:inline">Edit</span>
-                            </button>
-                        </Link>
-                    </div>
+
+                    {/* Appointment Action Handlers Segment */}
+                    {appointmentStatus && (
+                        <div className="mt-4 pt-3 border-t border-gray-100 flex flex-col md:flex-row items-start md:items-center gap-3 w-full">
+                            <div className="flex flex-row md:items-center gap-2 w-full md:w-auto flex-1 h-full min-w-0">
+                                <div className="flex-1 min-w-0">
+                                    <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Date</label>
+                                    <input
+                                        type="date"
+                                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
+                                        value={displayDate}
+                                        onChange={(e) => handleDate(email, e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Time</label>
+                                    <input
+                                        type="time"
+                                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
+                                        value={displayTime}
+                                        onChange={(e) => handleTime(email, e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 w-full md:w-auto flex-shrink-0 self-end mt-1 md:mt-0 justify-start h-full items-end">
+                                {(appointmentStatus === "Not Approved" || appointmentStatus === "CANCELED" || appointmentStatus === "ALLDONE") && (
+                                    <button
+                                        className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
+                                        onClick={(e) => postDate(email, e)}
+                                    >
+                                        Approve
+                                    </button>
+                                )}
+                                {appointmentStatus === "Approved" && (
+                                    <>
+                                        <button
+                                            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
+                                            onClick={(e) => postDate(email, e)}
+                                        >
+                                            Update
+                                        </button>
+                                        <button
+                                            className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
+                                            onClick={() => closeAppointment(email)}
+                                        >
+                                            <CheckSquare size={13} /> Close
+                                        </button>
+                                    </>
+                                )}
+                                {(appointmentStatus === "Not Approved" || appointmentStatus === "Approved" || appointmentStatus === "ALLDONE") && (
+                                    <button
+                                        className="inline-flex items-center justify-center gap-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-lg px-3 py-1.5 text-[11px] sm:text-xs font-bold shadow-sm transition-all h-8 flex-1 md:flex-none"
+                                        onClick={() => cancelAppointment(email)}
+                                    >
+                                        Cancel
+                                    </button>
+                                )}
+                                <button
+                                    className="inline-flex items-center justify-center gap-1.5 bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900 rounded-lg px-3 py-1.5 text-[11px] sm:text-xs font-bold shadow-sm transition-all h-8 flex-1 md:flex-none"
+                                    onClick={() => deleteCustomer(email)}
+                                >
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
-
-                {appointmentStatus === "Not Approved" && (
-                    <div className="mt-4 flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-4 border-t border-gray-200 pt-4">
-                        <div className="flex md:flex-row md:items-center gap-4 w-full">
-                            <div className="w-full md:w-auto flex-1">
-                                <label
-                                    htmlFor={`appointment-date-${item._id}`}
-                                    className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                                >
-                                    Appointment Date:
-                                </label>
-                                <input
-                                    type="date"
-                                    id={`appointment-date-${item._id}`}
-                                    className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                    value={displayDate}
-                                    onChange={(e) => handleDate(email, e.target.value)}
-                                />
-                            </div>
-                            <div className="w-full md:w-auto flex-1">
-                                <label
-                                    htmlFor={`appointment-time-${item._id}`}
-                                    className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                                >
-                                    Time:
-                                </label>
-                                <input
-                                    type="time"
-                                    id={`appointment-time-${item._id}`}
-                                    className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                    value={displayTime}
-                                    onChange={(e) => handleTime(email, e.target.value)}
-                                />
-                            </div>
-                        </div>
-                        <div className="flex space-x-2 w-full md:w-auto flex-shrink-0">
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200"
-                                onClick={(e) => postDate(email, e)}
-                            >
-                                Approve
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors duration-200"
-                                onClick={() => cancelAppointment(email)}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors duration-200"
-                                onClick={() => deleteCustomer(email)}
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {appointmentStatus === "Approved" && (
-                    <div className="mt-4 flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-4 border-t border-gray-200 pt-4">
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-date-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Appointment Date:
-                            </label>
-                            <input
-                                type="date"
-                                id={`appointment-date-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayDate}
-                                onChange={(e) => handleDate(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-time-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Time:
-                            </label>
-                            <input
-                                type="time"
-                                id={`appointment-time-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayTime}
-                                onChange={(e) => handleTime(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="flex flex-wrap gap-2 w-full md:w-auto justify-start">
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors duration-200"
-                                onClick={(e) => postDate(email, e)}
-                            >
-                                Update
-                            </button>
-                            {/* Close appointment button */}
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200 flex items-center gap-2"
-                                onClick={() => closeAppointment(email)}
-                            >
-                                <CheckSquare size={16} /> Close
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors duration-200"
-                                onClick={() => cancelAppointment(email)}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors duration-200"
-                                onClick={() => deleteCustomer(email)}
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {appointmentStatus === "CANCELED" && (
-                    <div className="mt-4 flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-4 border-t border-gray-200 pt-4">
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-date-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Appointment Date:
-                            </label>
-                            <input
-                                type="date"
-                                id={`appointment-date-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayDate}
-                                onChange={(e) => handleDate(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-time-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Time:
-                            </label>
-                            <input
-                                type="time"
-                                id={`appointment-time-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayTime}
-                                onChange={(e) => handleTime(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="flex space-x-2 w-full md:w-auto flex-shrink-0">
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200"
-                                onClick={(e) => postDate(email, e)}
-                            >
-                                Approve
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors duration-200"
-                                onClick={() => deleteCustomer(email)}
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {appointmentStatus === "ALLDONE" && (
-                    <div className="mt-4 flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-4 border-t border-gray-200 pt-4">
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-date-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Appointment Date:
-                            </label>
-                            <input
-                                type="date"
-                                id={`appointment-date-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayDate}
-                                onChange={(e) => handleDate(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="w-full md:w-auto flex-1">
-                            <label
-                                htmlFor={`appointment-time-${item._id}`}
-                                className="block md:inline text-sm text-gray-600 mb-1 md:mb-0 md:mr-2"
-                            >
-                                Time:
-                            </label>
-                            <input
-                                type="time"
-                                id={`appointment-time-${item._id}`}
-                                className="w-full md:w-auto border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-                                value={displayTime}
-                                onChange={(e) => handleTime(email, e.target.value)}
-                            />
-                        </div>
-                        <div className="flex space-x-2 w-full md:w-auto flex-shrink-0">
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors duration-200"
-                                onClick={(e) => postDate(email, e)}
-                            >
-                                Approve
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors duration-200"
-                                onClick={() => cancelAppointment(email)}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="flex-1 md:flex-none px-3 py-1 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors duration-200"
-                                onClick={() => deleteCustomer(email)}
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                )}
             </div>
         );
     };
@@ -1113,7 +959,7 @@ const PatientList = ({ auth }) => {
     }
 
     return (
-        <div className="flex-1 p-4 md:p-6 bg-gray-50">
+        <div className="flex-1 p-4 md:p-8 lg:p-10 max-w-7xl mx-auto w-full">
             <ToastContainer
                 position="top-right"
                 autoClose={5000}
@@ -1126,51 +972,56 @@ const PatientList = ({ auth }) => {
                 pauseOnHover
             />
             {renderSchedulerPanel()}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-                <h1 className="text-2xl font-bold mb-4 md:mb-0 text-gray-800">Patients & Appointments</h1>
-                <div className="flex items-center space-x-4">
-                    {drName && <p className="text-lg text-gray-600">Welcome, Dr. {drName}</p>}
-                    <Link href={"/createPatient"}>
-                        <button className="flex items-center gap-2 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors duration-200">
-                            <UserPlus size={18} />
-                            Create Patient
+            <div className="bg-white border border-gray-100 p-6 md:p-8 rounded-[2rem] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] mb-8">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+                    <div>
+                        <h1 className="text-[22px] sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight mb-2 whitespace-nowrap">Patients Management</h1>
+                        {drName && <p className="text-sm md:text-sm font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 inline-block px-4 py-1.5 rounded-full">Welcome, Dr. {drName}</p>}
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto mt-4 md:mt-0">
+                        <Link href={"/createPatient"} className="w-full sm:w-auto block flex-1 sm:flex-none">
+                            <button className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 px-5 py-2.5 rounded-xl text-sm font-semibold hover:border-emerald-200 hover:bg-emerald-50 transition-all shadow-sm">
+                                <UserPlus size={18} className="text-emerald-500" />
+                                Create Patient
+                            </button>
+                        </Link>
+                        <button
+                            onClick={() => setShowScheduler(true)}
+                            className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98]"
+                        >
+                            <Brain size={18} />
+                            Smart Schedule
                         </button>
-                    </Link>
-                    <button
-                        onClick={() => setShowScheduler(true)}
-                        className="flex items-center gap-2 bg-[#019863] text-white px-4 py-2 rounded-md hover:bg-[#017a4f] transition-all duration-200 shadow-md hover:shadow-lg"
-                    >
-                        <Brain size={18} />
-                        Smart Schedule
-                    </button>
+                    </div>
+                </div>
+
+                <div className="relative">
+                    <input
+                        type="text"
+                        placeholder="Search patients by name or email..."
+                        className="w-full border-2 border-gray-100 bg-gray-50/50 rounded-xl px-4 py-3.5 text-sm font-medium focus:bg-white focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-50 transition-all"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </div>
             </div>
 
-            <input
-                type="text"
-                placeholder="Search patients..."
-                className="border rounded px-3 py-2 w-full mb-6 focus:ring-blue-500 focus:border-blue-500"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-            />
-
-            <div className="mb-4 flex items-center space-x-2">
-                <label htmlFor="hideCanceled" className="text-gray-700 flex items-center cursor-pointer">
-                    <input
-                        type="checkbox"
-                        id="hideCanceled"
-                        checked={hideCanceled}
-                        onChange={() => setHideCanceled(!hideCanceled)}
-                        className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
+            <div className="mb-8 flex items-center justify-end px-2">
+                <label htmlFor="hideCanceled" className="text-sm font-semibold text-gray-600 flex items-center cursor-pointer group">
+                    <div className="w-5 h-5 border-2 border-gray-300 rounded md:bg-white flex items-center justify-center mr-2 shrink-0 group-hover:border-emerald-400 transition-colors relative">
+                        <input
+                            type="checkbox"
+                            id="hideCanceled"
+                            checked={hideCanceled}
+                            onChange={() => setHideCanceled(!hideCanceled)}
+                            className="opacity-0 absolute inset-0 cursor-pointer"
+                        />
+                        {hideCanceled && <Check size={14} className="text-emerald-600" />}
+                    </div>
                     {hideCanceled ? (
-                        <>
-                            <EyeOff size={18} className="inline-block mr-1" /> Hide Canceled Appointments
-                        </>
+                        <span className="flex items-center gap-1.5 group-hover:text-gray-800 transition-colors whitespace-nowrap"><EyeOff size={16} className="shrink-0" /> Hidden Canceled Appointments</span>
                     ) : (
-                        <>
-                            <Eye size={18} className="inline-block mr-1" /> Show Canceled Appointments
-                        </>
+                        <span className="flex items-center gap-1.5 group-hover:text-gray-800 transition-colors whitespace-nowrap"><Eye size={16} className="shrink-0" /> Showing Canceled Appointments</span>
                     )}
                 </label>
             </div>
@@ -1183,7 +1034,7 @@ const PatientList = ({ auth }) => {
                 <div className="space-y-6">
                     {sortedPatients.todayAppointments.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Appointments for today 📅</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Appointments for today 📅</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.todayAppointments.map((item) => renderPatientCard(item, true))}
                             </div>
@@ -1193,7 +1044,7 @@ const PatientList = ({ auth }) => {
 
                     {sortedPatients.tomorrowAppointments.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Appointments for Tomorrow 🗓️</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Appointments for Tomorrow 🗓️</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.tomorrowAppointments.map((item) => renderPatientCard(item, true))}
                             </div>
@@ -1203,7 +1054,7 @@ const PatientList = ({ auth }) => {
 
                     {sortedPatients.otherApprovedAppointments.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Other Approved Appointments ✅</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Other Approved Appointments ✅</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.otherApprovedAppointments.map((item) => renderPatientCard(item, true))}
                             </div>
@@ -1213,7 +1064,7 @@ const PatientList = ({ auth }) => {
 
                     {sortedPatients.notApprovedPatients.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Pending Appointments ⏳</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Pending Appointments ⏳</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.notApprovedPatients.map((item) => renderPatientCard(item))}
                             </div>
@@ -1223,7 +1074,7 @@ const PatientList = ({ auth }) => {
 
                     {!hideCanceled && sortedPatients.canceledPatients.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Canceled Appointments ❌</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Canceled Appointments ❌</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.canceledPatients.map((item) => renderPatientCard(item))}
                             </div>
@@ -1233,7 +1084,7 @@ const PatientList = ({ auth }) => {
 
                     {sortedPatients.allDonePatients.length > 0 && (
                         <>
-                            <h2 className="text-xl font-semibold text-gray-800 mb-3">Completed Appointments ✅</h2>
+                            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 mb-4 px-2 tracking-tight">Completed Appointments ✅</h2>
                             <div className="space-y-4 mb-6">
                                 {sortedPatients.allDonePatients.map((item) => renderPatientCard(item))}
                             </div>
@@ -1272,9 +1123,11 @@ const Dashboard = () => {
     const userRole = session.user.role;
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen">
+        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50/40">
             <Sidebar userRole={userRole} activePage="Patients" />
-            <PatientList auth={auth} />
+            <div className="flex-1 max-h-screen overflow-y-auto">
+                <PatientList auth={auth} />
+            </div>
         </div>
     );
 };

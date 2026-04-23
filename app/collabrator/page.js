@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from 'react-toastify';
 import { useRouter } from 'next/navigation';
-import { 
-    Search, Loader as Spinner, Copy, CheckCircle, XCircle, 
-    Clock, Share2, PlusCircle, Building2, UserCircle, 
+import {
+    Search, Loader as Spinner, Copy, CheckCircle, XCircle,
+    Clock, Share2, PlusCircle, Building2, UserCircle,
     ChevronRight, ArrowRight, Activity, ShieldCheck
 } from 'lucide-react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
@@ -16,7 +16,7 @@ import AppLoader from '@/components/Loader';
 const CollaboratorContent = () => {
     const { data: session } = useSession();
     const { hospCode, loading: hospCodeLoading } = useHospCode();
-    
+
     // UI State
     const [activeTab, setActiveTab] = useState('generate'); // 'generate', 'pending', 'sent'
 
@@ -28,10 +28,10 @@ const CollaboratorContent = () => {
     const [selectedDoctor, setSelectedDoctor] = useState('');
     const [selectedPatient, setSelectedPatient] = useState('');
     const [searchingHosp, setSearchingHosp] = useState(false);
-    
+
     const [generatedSuccess, setGeneratedSuccess] = useState(false);
     const [generatingCode, setGeneratingCode] = useState(false);
-    
+
     // Strict Code Verification States (Inbox)
     const [verifyCode, setVerifyCode] = useState('');
     const [verifying, setVerifying] = useState(false);
@@ -54,13 +54,13 @@ const CollaboratorContent = () => {
             toast.warning('Please enter an access code');
             return;
         }
-        
+
         setVerifying(true);
         setVerifiedInvite(null);
         try {
             const response = await fetch(`/api/invitations/${verifyCode.trim()}`);
             const data = await response.json();
-            
+
             if (response.ok) {
                 setVerifiedInvite(data.data);
                 toast.success('Patient record found!');
@@ -243,7 +243,7 @@ const CollaboratorContent = () => {
 
     // UI Helpers
     const getStatusBadge = (status) => {
-        switch(status) {
+        switch (status) {
             case 'pending':
                 return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold border border-amber-200">Pending</span>;
             case 'accepted':
@@ -270,12 +270,12 @@ const CollaboratorContent = () => {
                 <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/3">
                     <div className="w-[600px] h-[600px] bg-gradient-to-tr from-green-50 to-emerald-50 rounded-full blur-3xl opacity-50"></div>
                 </div>
-                
+
                 <div className="max-w-6xl mx-auto px-6 py-12 relative z-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                         <div>
                             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
-                                Care Network
+                                Time Network
                             </h1>
                             <p className="text-slate-500 text-lg max-w-xl">
                                 Securely share and receive patient profiles across the medical ecosystem using encrypted handshakes.
@@ -299,34 +299,31 @@ const CollaboratorContent = () => {
             <div className="max-w-6xl mx-auto px-6 mt-8">
 
                 {/* Navigation Tabs */}
-                <div className="flex p-1 space-x-1 bg-slate-200/50 rounded-2xl mb-8 w-max mx-auto md:mx-0">
+                <div className="flex flex-col sm:flex-row p-1 space-y-2 sm:space-y-0 sm:space-x-1 bg-slate-200/50 rounded-2xl mb-8 w-full sm:w-max mx-auto md:mx-0">
                     <button
                         onClick={() => setActiveTab('generate')}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${
-                            activeTab === 'generate' 
-                                ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5' 
-                                : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
-                        }`}
+                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${activeTab === 'generate'
+                            ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5'
+                            : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
+                            }`}
                     >
                         <PlusCircle size={18} /> New Share
                     </button>
                     <button
                         onClick={() => setActiveTab('pending')}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${
-                            activeTab === 'pending' 
-                                ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5' 
-                                : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
-                        }`}
+                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${activeTab === 'pending'
+                            ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5'
+                            : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
+                            }`}
                     >
                         <Activity size={18} /> Receive Patient
                     </button>
                     <button
                         onClick={() => setActiveTab('sent')}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${
-                            activeTab === 'sent' 
-                                ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5' 
-                                : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
-                        }`}
+                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${activeTab === 'sent'
+                            ? 'bg-white text-green-700 shadow-sm ring-1 ring-black/5'
+                            : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
+                            }`}
                     >
                         <Share2 size={18} /> History
                     </button>
@@ -338,17 +335,17 @@ const CollaboratorContent = () => {
                     {activeTab === 'generate' && (
                         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                             {/* Form Section */}
-                            <div className="lg:col-span-3 bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/40 border border-slate-100">
-                                <h2 className="text-2xl font-bold text-slate-800 mb-8 flex items-center gap-3">
-                                    <div className="h-8 w-2 bg-[#019863] rounded-full"></div>
-                                    Initiate Handshake
+                            <div className="lg:col-span-3 bg-white rounded-3xl p-6 md:p-8 shadow-xl shadow-slate-200/40 border border-slate-100">
+                                <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-6 md:mb-8 flex items-start sm:items-center gap-3">
+                                    <div className="h-6 sm:h-8 w-2 bg-[#019863] rounded-full shrink-0 mt-1 sm:mt-0"></div>
+                                    <span>Initiate Handshake</span>
                                 </h2>
 
                                 <div className="space-y-8">
                                     {/* 1. Target Hospital */}
                                     <div className="relative group">
                                         <label className="block text-sm font-bold text-slate-700 mb-2">Target Institution Code</label>
-                                        <div className="flex gap-3">
+                                        <div className="flex flex-col sm:flex-row gap-3">
                                             <div className="relative flex-1">
                                                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                                                 <input
@@ -363,7 +360,7 @@ const CollaboratorContent = () => {
                                             <button
                                                 onClick={() => searchHospital(searchHospCode)}
                                                 disabled={searchingHosp}
-                                                className="bg-[#019863] hover:bg-[#017a4f] active:scale-95 disabled:bg-slate-300 text-white px-8 rounded-xl font-bold transition-all shadow-md shadow-[#019863]/20 flex z-10 items-center justify-center shrink-0"
+                                                className="bg-[#019863] hover:bg-[#017a4f] active:scale-95 disabled:bg-slate-300 text-white px-8 py-4 sm:py-0 rounded-xl font-bold transition-all shadow-md shadow-[#019863]/20 flex z-10 items-center justify-center shrink-0 w-full sm:w-auto"
                                             >
                                                 {searchingHosp ? <Spinner size={20} className="animate-spin" /> : 'Search'}
                                             </button>
@@ -372,7 +369,7 @@ const CollaboratorContent = () => {
 
                                     {/* 2 & 3. Selection reveals when hospital found */}
                                     <div className={`transition-all duration-500 overflow-hidden ${selectedHospital ? 'opacity-100 max-h-[800px]' : 'opacity-0 max-h-0'}`}>
-                                        
+
                                         {/* Found Indicator */}
                                         <div className="mb-8 bg-green-50 border border-green-100 px-4 py-3 rounded-xl flex items-center gap-3">
                                             <CheckCircle className="text-green-500" size={20} />
@@ -447,7 +444,7 @@ const CollaboratorContent = () => {
                                                 <p className="text-green-200 text-sm mb-6">
                                                     The patient profile has been safely queued within our encrypted network.
                                                 </p>
-                                                
+
                                                 <div className="bg-black/40 border border-green-900/50 rounded-xl p-5 mb-4">
                                                     <p className="text-green-400 text-sm font-bold uppercase tracking-widest mb-2 flex items-center justify-center gap-2">
                                                         <CheckCircle size={16} /> Access Code Generated
@@ -456,14 +453,14 @@ const CollaboratorContent = () => {
                                                         To ensure maximum security, the unique passing code has been securely deposited directly to the patient's private dashboard.
                                                     </p>
                                                 </div>
-                                                
+
                                                 <p className="text-xs text-slate-400 mt-6 font-semibold uppercase tracking-wider">
                                                     Action Required
                                                 </p>
                                                 <p className="text-xs text-slate-500 mt-2">
                                                     Please inform the patient to access their portal and provide the passcode to the receiving facility to complete the operation.
                                                 </p>
-                                                
+
                                                 <button
                                                     onClick={() => setGeneratedSuccess(false)}
                                                     className="w-full mt-6 bg-white/10 hover:bg-white/20 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2 transition"
@@ -473,7 +470,7 @@ const CollaboratorContent = () => {
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="h-full min-h-[300px] border-2 border-dashed border-slate-200 rounded-3xl flex flex-col items-center justify-center p-8 text-center bg-slate-50">
+                                        <div className="h-full min-h-[300px] border-2 border-dashed border-slate-200 rounded-3xl flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-slate-50">
                                             <Activity className="text-slate-300 mb-4" size={48} />
                                             <h3 className="text-lg font-bold text-slate-400">Awaiting Transmission</h3>
                                             <p className="text-sm text-slate-400 max-w-xs mt-2">Fill out the handshake details to securely grant access across the network.</p>
@@ -486,16 +483,16 @@ const CollaboratorContent = () => {
 
                     {/* PENDING TAB (Receive Patient) */}
                     {activeTab === 'pending' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/40 border border-slate-100 max-w-3xl mx-auto">
+                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 bg-white rounded-3xl p-6 md:p-8 shadow-xl shadow-slate-200/40 border border-slate-100 max-w-3xl mx-auto">
                             <div className="text-center mb-8">
                                 <div className="h-20 w-20 mx-auto bg-green-50 text-[#019863] rounded-full flex items-center justify-center mb-6">
                                     <ShieldCheck size={40} />
                                 </div>
-                                <h2 className="text-2xl font-bold text-slate-800 mb-2">Verify Patient Access</h2>
+                                <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2">Verify Patient Access</h2>
                                 <p className="text-slate-500">Ask the patient for their secure Access Code generated by their other provider.</p>
                             </div>
 
-                            <div className="flex gap-4 mb-8">
+                            <div className="flex flex-col sm:flex-row gap-4 mb-8">
                                 <div className="relative flex-1">
                                     <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400" size={24} />
                                     <input
@@ -510,7 +507,7 @@ const CollaboratorContent = () => {
                                 <button
                                     onClick={verifyInvitationCode}
                                     disabled={verifying || !verifyCode}
-                                    className="bg-[#019863] hover:bg-[#017a4f] active:scale-95 disabled:bg-slate-300 disabled:scale-100 text-white px-8 rounded-2xl font-bold transition-all shadow-lg shadow-[#019863]/20 flex z-10 items-center justify-center shrink-0 w-40"
+                                    className="bg-[#019863] hover:bg-[#017a4f] active:scale-95 disabled:bg-slate-300 disabled:scale-100 text-white px-8 py-5 sm:py-0 rounded-2xl font-bold transition-all shadow-lg shadow-[#019863]/20 flex z-10 items-center justify-center shrink-0 w-full sm:w-40"
                                 >
                                     {verifying ? <Spinner size={24} className="animate-spin" /> : 'Verify'}
                                 </button>
@@ -524,7 +521,7 @@ const CollaboratorContent = () => {
                                         <span className="font-bold text-green-800">Verification Successful</span>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-8 mb-8">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 mb-8">
                                         <div>
                                             <p className="text-sm font-semibold text-green-600/60 uppercase tracking-wider mb-2">Patient Details</p>
                                             <p className="text-2xl font-extrabold text-green-900">{verifiedInvite?.patientId?.name || verifiedInvite?.patientName || 'Unknown Patient'}</p>
@@ -537,7 +534,7 @@ const CollaboratorContent = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex gap-4">
+                                    <div className="flex flex-col sm:flex-row gap-4">
                                         <button
                                             onClick={() => acceptInvitation(verifiedInvite.invitationCode)}
                                             className="flex-1 bg-[#019863] hover:bg-[#017a4f] text-white shadow-lg shadow-[#019863]/20 transition-all font-bold py-4 rounded-xl flex items-center justify-center gap-2"
@@ -559,9 +556,10 @@ const CollaboratorContent = () => {
 
                     {/* SENT TAB */}
                     {activeTab === 'sent' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 bg-white rounded-3xl p-8 border border-slate-100 shadow-xl shadow-slate-200/40">
-                            <h2 className="text-2xl font-bold text-slate-800 mb-8 flex items-center gap-3">
-                                <Share2 className="text-[#019863]" /> Handshake History
+                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-xl shadow-slate-200/40">
+                            <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-6 md:mb-8 flex items-start sm:items-center gap-3">
+                                <Share2 className="text-[#019863] shrink-0 mt-1 sm:mt-0" />
+                                <span>Handshake History</span>
                             </h2>
 
                             {loadingSentInvites ? (

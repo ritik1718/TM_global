@@ -4,24 +4,20 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter, useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import {
-    Upload,
-    ArrowLeft
-} from "lucide-react";
+import { Upload, ArrowLeft } from "lucide-react";
 import Sidebar from '@/components/AdminSidebar';
 import Link from 'next/link';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 const EditReceptionistPage = () => {
     const { data: session, status } = useSession();
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
-    const params = useParams(); 
-    
-    // --- CHANGE 1: Use ID instead of Email ---
-    // We assume the route is /edit-receptionist/[id] where id is the MongoDB _id
-    const receptionistId = params.id;
+    const params = useParams();
 
+    // We assume the route is /receptionist/edit/[id] where id is the MongoDB _id
+    const receptionistId = params.id;
     const userRole = session?.user?.role;
 
     // --- State Management ---
@@ -40,8 +36,8 @@ const EditReceptionistPage = () => {
             name: '',
             email: '',
             phone: '',
-            department: '', 
-            jobTitle: '', 
+            department: '',
+            jobTitle: '',
             experience: 0,
             qualification: '',
             availability: {
@@ -74,8 +70,7 @@ const EditReceptionistPage = () => {
             if (!hospCode || !receptionistId) return;
 
             try {
-                // --- CHANGE 2: GET by ID ---
-                // Matches GET /api/receptionists/profile/[id]
+                // GET by ID — Matches GET /api/receptionists/profile/[id]
                 const response = await fetch(`/api/receptionists/profile/${receptionistId}`);
                 const result = await response.json();
 
@@ -88,7 +83,7 @@ const EditReceptionistPage = () => {
                 // Populate Form
                 reset({
                     name: data.name,
-                    email: data.email, // Email is still fetched to display, but not used for lookup
+                    email: data.email,
                     phone: data.phone,
                     department: data.department,
                     jobTitle: data.jobTitle,
@@ -130,8 +125,7 @@ const EditReceptionistPage = () => {
     const uploadToCloudinary = async (file) => {
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('upload_preset', 'doctor_profiles'); 
-        
+        formData.append('upload_preset', 'doctor_profiles');
         const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, {
             method: 'POST',
             body: formData,
@@ -155,7 +149,7 @@ const EditReceptionistPage = () => {
 
         try {
             setMessage(null);
-            
+
             if (!data.availability.days?.length || !data.availability.timeSlots?.length) {
                 setMessage({ type: 'error', text: 'Please select at least one day and time slot.' });
                 return;
@@ -179,8 +173,7 @@ const EditReceptionistPage = () => {
                 })
             };
 
-            // --- CHANGE 3: PUT by ID ---
-            // Matches PUT /api/receptionists/profile/[id]
+            // PUT by ID — Matches PUT /api/receptionists/profile/[id]
             const response = await fetch(`/api/receptionists/profile/${receptionistId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -194,8 +187,8 @@ const EditReceptionistPage = () => {
             }
 
             setMessage({ type: 'success', text: 'Receptionist profile updated successfully!' });
-            
-            // Optional: Redirect after delay
+
+            // Redirect after delay
             setTimeout(() => router.push('/manage-staff'), 2000);
 
         } catch (error) {
@@ -206,199 +199,230 @@ const EditReceptionistPage = () => {
         }
     };
 
-    if (status === 'loading' || isLoadingData || hospCodeLoading) {
-        return (
-            <div className="flex justify-center items-center h-screen">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p>Loading receptionist data...</p>
-                </div>
-            </div>
-        );
+    // --- Render: Auth / HospCode loading ---
+    if (status === 'loading' || hospCodeLoading) {
+        return <Loader variant="fullpage" message="Loading..." submessage="Preparing secure receptionist module." />;
     }
 
-    if (!hospCode) {
-        return null; // Will redirect via useEffect
-    }
+    if (!session || session.user?.role !== 'admin') return null;
+    if (!hospCode) return null;
+
+    const inputClasses = "w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all placeholder-gray-400";
+    const disabledInputClasses = "w-full px-4 py-3.5 bg-gray-100 border border-gray-200 rounded-xl text-sm text-gray-400 cursor-not-allowed";
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
+        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
             <Sidebar userRole={userRole} activePage="Receptionists" />
-            <div className="flex-1 bg-white font-sans overflow-x-hidden">
-                <div className="max-w-4xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
-                    
-                    {/* Back Button */}
-                    <div className="mb-6">
-                        <Link href="/manage-staff" className="flex items-center text-gray-600 hover:text-gray-900 transition">
-                            <ArrowLeft size={20} className="mr-2" />
+            <div className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+                <div className="max-w-4xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
+
+                    {/* --- Header --- */}
+                    <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+                        <Link
+                            href="/manage-staff"
+                            className="inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-[#019863] transition-colors mb-3 font-medium"
+                        >
+                            <ArrowLeft size={15} />
                             Back to Staff Management
                         </Link>
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Edit Receptionist Profile</h1>
+                        <p className="text-sm text-gray-500 mt-1">Update the details below for this receptionist.</p>
                     </div>
 
-                    <div className="bg-white rounded-xl shadow-sm p-4 md:p-6 border border-gray-100">
-                        <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6 text-gray-800">Edit Receptionist Profile</h1>
+                    {/* --- Data loading state --- */}
+                    {isLoadingData ? (
+                        <Loader variant="section" message="Loading receptionist data..." submessage="Please wait while we fetch the profile." />
+                    ) : (
+                        <>
+                            {/* --- Message Banner --- */}
+                            {message && (
+                                <div className={`p-4 rounded-xl mb-6 font-medium text-sm border ${message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
+                                    {message.text}
+                                </div>
+                            )}
 
-                        {message && (
-                            <div className={`p-3 rounded-md mb-4 ${message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                {message.text}
-                            </div>
-                        )}
+                            <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
 
-                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 md:space-y-6">
-                            
-                            {/* Profile Picture Section */}
-                            <div className="border-b pb-6 flex justify-center">
-                                <div className="flex flex-col items-center">
-                                    <label className="text-sm font-medium text-gray-700 mb-2">Profile Picture</label>
-                                    <div className="relative w-24 h-24 md:w-32 md:h-32 mb-4">
-                                        {imagePreview ? (
-                                            <img src={imagePreview} alt="Profile Preview" className="w-full h-full rounded-full object-cover border border-gray-200"/>
-                                        ) : (
-                                            <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center">
-                                                <Upload size={24} className="text-gray-400" />
+                                {/* --- Profile Picture Upload --- */}
+                                <div className="flex justify-center">
+                                    <div className="flex flex-col items-center p-5 bg-gray-50/50 rounded-3xl border border-gray-100 w-full max-w-xs">
+                                        <label className="text-sm font-bold text-gray-900 mb-4">Profile Picture</label>
+                                        <div className="relative w-32 h-32 md:w-40 md:h-40 mb-4 group">
+                                            <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-[#019863]">
+                                                {imagePreview ? (
+                                                    <img src={imagePreview} alt="Profile Preview" className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="text-center text-emerald-400">
+                                                        <Upload size={32} />
+                                                    </div>
+                                                )}
                                             </div>
+                                            <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
+                                            <label htmlFor="profilePicture" className="absolute bottom-2 right-2 bg-[#019863] text-white p-2.5 rounded-full cursor-pointer shadow-lg hover:bg-[#017a4f] transition-colors border-2 border-white">
+                                                <Upload size={16} />
+                                            </label>
+                                        </div>
+                                        <p className="text-[10px] md:text-xs font-bold text-gray-400 uppercase tracking-widest text-center">
+                                            {selectedFile ? 'New photo selected ✓' : 'Click icon to change'}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* --- Form Fields --- */}
+                                <div className="space-y-6">
+                                    <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Personal & Professional Details</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                        <div>
+                                            <input
+                                                {...register('name', { required: 'Name is required' })}
+                                                className={inputClasses}
+                                                placeholder="Full Name"
+                                            />
+                                            {errors.name && <p className="text-red-500 text-xs mt-1 pl-1">{errors.name.message}</p>}
+                                        </div>
+
+                                        <div>
+                                            <input
+                                                {...register('email')}
+                                                disabled
+                                                className={disabledInputClasses}
+                                                title="Email identifies the account and cannot be changed"
+                                            />
+                                            <p className="text-xs text-gray-400 mt-1 pl-1">Email cannot be changed.</p>
+                                        </div>
+
+                                        <div>
+                                            <input
+                                                {...register('phone', {
+                                                    required: 'Phone is required',
+                                                    pattern: { value: /^[0-9]{10}$/, message: 'Phone number must be 10 digits' }
+                                                })}
+                                                className={inputClasses}
+                                                placeholder="Mobile Number"
+                                            />
+                                            {errors.phone && <p className="text-red-500 text-xs mt-1 pl-1">{errors.phone.message}</p>}
+                                        </div>
+
+                                        <div>
+                                            <input
+                                                {...register('department', { required: 'Department is required' })}
+                                                className={inputClasses}
+                                                placeholder="Department (e.g., Front Desk)"
+                                            />
+                                            {errors.department && <p className="text-red-500 text-xs mt-1 pl-1">{errors.department.message}</p>}
+                                        </div>
+
+                                        <div>
+                                            <input
+                                                {...register('jobTitle', { required: 'Job Title is required' })}
+                                                className={inputClasses}
+                                                placeholder="Job Title"
+                                            />
+                                            {errors.jobTitle && <p className="text-red-500 text-xs mt-1 pl-1">{errors.jobTitle.message}</p>}
+                                        </div>
+
+                                        <div>
+                                            <input
+                                                type="number"
+                                                {...register('experience', {
+                                                    required: 'Experience is required',
+                                                    min: { value: 0, message: 'Experience cannot be negative' }
+                                                })}
+                                                className={inputClasses}
+                                                placeholder="Experience (Years)"
+                                            />
+                                            {errors.experience && <p className="text-red-500 text-xs mt-1 pl-1">{errors.experience.message}</p>}
+                                        </div>
+
+                                        <div className="sm:col-span-2">
+                                            <input
+                                                {...register('qualification', { required: 'Qualification is required' })}
+                                                className={inputClasses}
+                                                placeholder="Qualification"
+                                            />
+                                            {errors.qualification && <p className="text-red-500 text-xs mt-1 pl-1">{errors.qualification.message}</p>}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* --- Availability Section --- */}
+                                <div className="space-y-6">
+                                    <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Availability</h3>
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-3">Available Days</label>
+                                            <div className="flex flex-wrap gap-2 md:gap-3">
+                                                {daysOfWeek.map((day) => {
+                                                    const isChecked = watch('availability.days')?.includes(day);
+                                                    return (
+                                                        <label key={day} className={`flex items-center px-3 py-2 md:px-4 md:py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                            isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                        }`}>
+                                                            <input
+                                                                type="checkbox"
+                                                                value={day}
+                                                                checked={isChecked}
+                                                                onChange={() => handleCheckboxChange(day, 'days')}
+                                                                className="hidden"
+                                                            />
+                                                            <span className={`text-xs md:text-sm font-semibold ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{day}</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-3">Time Slots</label>
+                                            <div className="flex flex-wrap gap-2 md:gap-3">
+                                                {timeSlots.map((slot) => {
+                                                    const isChecked = watch('availability.timeSlots')?.includes(slot);
+                                                    return (
+                                                        <label key={slot} className={`flex items-center px-3 py-2 md:px-4 md:py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                            isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                        }`}>
+                                                            <input
+                                                                type="checkbox"
+                                                                value={slot}
+                                                                checked={isChecked}
+                                                                onChange={() => handleCheckboxChange(slot, 'timeSlots')}
+                                                                className="hidden"
+                                                            />
+                                                            <span className={`text-xs md:text-sm font-semibold tracking-wide ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{slot}</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* --- Action Buttons (matching edit-dr style) --- */}
+                                <div className="pt-8 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
+                                    <Link
+                                        href="/manage-staff"
+                                        className="flex-1 h-14 md:h-16 rounded-xl md:rounded-2xl border-2 border-gray-200 text-gray-600 font-bold text-base md:text-lg hover:bg-gray-50 hover:border-gray-300 transition-all active:scale-[0.98] flex items-center justify-center"
+                                    >
+                                        Cancel
+                                    </Link>
+                                    <button
+                                        type="submit"
+                                        disabled={submitLoading}
+                                        className="flex-1 h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-[#019863]/20 bg-[#019863] text-white font-bold text-base md:text-lg hover:bg-[#017a4f] hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2"
+                                    >
+                                        {submitLoading ? (
+                                            <>
+                                                <Loader variant="button" />
+                                                <span>Updating...</span>
+                                            </>
+                                        ) : (
+                                            'Update Receptionist'
                                         )}
-                                    </div>
-                                    <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
-                                    <label htmlFor="profilePicture" className="cursor-pointer px-4 py-1.5 rounded-full bg-[#F4EFE6] text-gray-900 text-sm font-semibold hover:bg-[#E9DFCE] transition-colors">
-                                        Change Photo
-                                    </label>
+                                    </button>
                                 </div>
-                            </div>
-
-                            {/* Form Fields Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                                    <input
-                                        {...register('name', { required: 'Name is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                        placeholder="Full Name"
-                                    />
-                                    {errors.name && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.name.message}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Email (Read Only)</label>
-                                    <input
-                                        {...register('email')}
-                                        disabled
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-gray-200 text-gray-500 border-none cursor-not-allowed"
-                                        title="Email cannot be changed"
-                                    />
-                                    <p className="text-xs text-gray-400 mt-1">Email identifies the account and cannot be changed.</p>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                                    <input
-                                        {...register('phone', {
-                                            required: 'Phone is required',
-                                            pattern: { value: /^[0-9]{10}$/, message: 'Phone number must be 10 digits' }
-                                        })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                        placeholder="1234567890"
-                                    />
-                                    {errors.phone && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.phone.message}</p>}
-                                </div>
-                                
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
-                                    <input
-                                        {...register('department', { required: 'Department is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                    />
-                                    {errors.department && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.department.message}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Job Title</label>
-                                    <input
-                                        {...register('jobTitle', { required: 'Job Title is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                    />
-                                    {errors.jobTitle && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.jobTitle.message}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Experience (Years)</label>
-                                    <input
-                                        type="number"
-                                        {...register('experience', {
-                                            required: 'Experience is required',
-                                            min: { value: 0, message: 'Experience cannot be negative' }
-                                        })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                    />
-                                    {errors.experience && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.experience.message}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Qualification</label>
-                                    <input
-                                        {...register('qualification', { required: 'Qualification is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none focus:ring-2 focus:ring-[#019863] outline-none transition"
-                                    />
-                                    {errors.qualification && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.qualification.message}</p>}
-                                </div>
-                            </div>
-
-                            {/* Availability Section */}
-                            <div className="space-y-3 md:space-y-4 pt-4 border-t">
-                                <h2 className="text-md md:text-lg font-semibold text-gray-800">Availability</h2>
-                                
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Available Days</label>
-                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                                        {daysOfWeek.map((day) => (
-                                            <label key={day} className="flex items-center space-x-2 cursor-pointer p-2 rounded hover:bg-gray-50 transition">
-                                                <input
-                                                    type="checkbox"
-                                                    value={day}
-                                                    checked={watch('availability.days')?.includes(day)}
-                                                    onChange={() => handleCheckboxChange(day, 'days')}
-                                                    className="rounded border-gray-300 text-[#019863] focus:ring-[#019863]"
-                                                />
-                                                <span className="text-sm text-gray-700">{day}</span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Time Slots</label>
-                                    <div className="flex flex-wrap gap-3">
-                                        {timeSlots.map((slot) => (
-                                            <label key={slot} className="flex items-center space-x-2 cursor-pointer p-2 rounded hover:bg-gray-50 transition">
-                                                <input
-                                                    type="checkbox"
-                                                    value={slot}
-                                                    checked={watch('availability.timeSlots')?.includes(slot)}
-                                                    onChange={() => handleCheckboxChange(slot, 'timeSlots')}
-                                                    className="rounded border-gray-300 text-[#019863] focus:ring-[#019863]"
-                                                />
-                                                <span className="text-sm text-gray-700">{slot}</span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Submit Button */}
-                            <div className="flex justify-end mt-6 pt-4 border-t">
-                                <Link href="/manage-staff" className="mr-4 px-4 py-2 rounded-full text-gray-600 hover:bg-gray-100 transition flex items-center">
-                                    Cancel
-                                </Link>
-                                <button
-                                    type="submit"
-                                    disabled={submitLoading}
-                                    className={`px-6 py-2 rounded-full bg-[#019863] text-white font-semibold shadow-md hover:bg-[#017a4f] transition-all transform hover:scale-[1.02] ${submitLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                >
-                                    {submitLoading ? 'Updating...' : 'Update Receptionist'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                            </form>
+                        </>
+                    )}
                 </div>
             </div>
         </div>

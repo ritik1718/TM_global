@@ -1,34 +1,60 @@
 'use client';
-import { React, useEffect, useRef, useState } from 'react';
+
+import { React, useEffect, useRef, useState, useCallback } from 'react';
 import Image from 'next/image';
 import { useForm } from "react-hook-form";
 import { useSession, signIn } from "next-auth/react";
-import { ChevronLeft, ChevronRight, Check, Upload, AlertCircle, LogIn, ShieldAlert } from 'lucide-react';
+import { 
+    ChevronLeft, 
+    ChevronRight, 
+    Check, 
+    Upload, 
+    AlertCircle, 
+    LogIn, 
+    Calendar as CalendarIcon, 
+    MapPin, 
+    Phone, 
+    User, 
+    Activity,
+    ShieldAlert
+} from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/navigation';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 function CreatePatient() {
-    const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm();
+    const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
     const { data: session, status } = useSession();
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
 
-    // This single useEffect now handles session changes, form resets, AND token generation
+    const [imagePreview, setImagePreview] = useState('');
+    const [selectedFile, setSelectedFile] = useState(null);
+    const [submitLoading, setSubmitLoading] = useState(false);
+    const [doctors, setDoctors] = useState([]);
+    const [selectedDoctor, setSelectedDoctor] = useState(null);
+    const [isDataLoading, setIsDataLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    // --- Core Logic: Token Generation ---
+    const generateAndSetToken = useCallback(() => {
+        const randomFourDigitNumber = Math.floor(1000 + Math.random() * 9000);
+        const newToken = `Token-${randomFourDigitNumber}`;
+        setValue('email', newToken);
+    }, [setValue]);
+
+    // Handle session and token generation
     useEffect(() => {
-        // When the user is authenticated (both on refresh and after login)
         if (status === "authenticated") {
-            // First, reset the form to clear any old data
             reset(); 
             setImagePreview('');
             setSelectedFile(null);
             setSelectedDoctor(null);
-
-            // THEN, generate and set a new token right after the reset
             generateAndSetToken();
         }
-    }, [status, session, reset, setValue]); // It now runs when the session status changes
+    }, [status, session, reset, generateAndSetToken]);
 
     // Check hospital selection
     useEffect(() => {
@@ -38,214 +64,19 @@ function CreatePatient() {
         }
     }, [hospCode, hospCodeLoading, status, router]);
 
-    const [imagePreview, setImagePreview] = useState('');
-    const [selectedFile, setSelectedFile] = useState(null);
-    const [submitLoading, setSubmitLoading] = useState(false);
-    const [doctors, setDoctors] = useState([]);
-    const [selectedDoctor, setSelectedDoctor] = useState(null);
-    const [isDataLoading, setIsDataLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const carouselRef = useRef(null);
-
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            // Validate file size (5MB limit)
-            if (file.size > 5 * 1024 * 1024) {
-                toast.error('Image size must be less than 5MB');
-                return;
-            }
-            
-            // Validate file type
-            if (!file.type.startsWith('image/')) {
-                toast.error('Please select a valid image file');
-                return;
-            }
-            
-            setSelectedFile(file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setImagePreview(reader.result);
-            };
-            reader.readAsDataURL(file);
-            toast.success('Profile picture selected successfully!');
-        }
-    };
-
-    const deleteFromCloudinary = async (publicId) => {
-        if (!publicId) return;
-        try {
-            const response = await fetch('/api/cloudinary-delete', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ public_id: publicId }),
-            });
-            
-            if (response.ok) {
-                console.log("Rolled back image upload successfully.");
-            } else {
-                throw new Error('Failed to delete image from Cloudinary');
-            }
-        } catch (error) {
-            console.error("Error calling Cloudinary delete API:", error);
-            toast.warn("Could not clean up uploaded image. Please contact support if needed.");
-        }
-    };
-
-    // --- Token Generation Snippet Start ---
-
-    // Reusable function to generate a new 4-digit token and set it in the form
-    const generateAndSetToken = () => {
-        const randomFourDigitNumber = Math.floor(1000 + Math.random() * 9000);
-        const newToken = `Token-${randomFourDigitNumber}`;
-        setValue('email', newToken);
-    };
-
-    const uploadToCloudinary = async (file) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('upload_preset', 'doctor_profiles');
-
-        try {
-            const response = await fetch(
-                `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`,
-                {
-                    method: 'POST',
-                    body: formData,
-                }
-            );
-
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error?.message || 'Failed to upload image to cloud storage');
-            }
-            
-            toast.success('Profile picture uploaded successfully!');
-            return { secure_url: data.secure_url, public_id: data.public_id };
-        } catch (error) {
-            toast.error('Failed to upload profile picture: ' + error.message);
-            throw error;
-        }
-    };
-
-    const addCustomerDetail = async (data) => {
-        // Validation check for doctor selection remains
-        if (!selectedDoctor) {
-            toast.error('Please select a doctor before submitting');
-            return;
-        }
-
-        setSubmitLoading(true);
-        let newProfilePic = null;
-
-        try {
-            // Only upload a profile picture if one has been selected by the user
-            if (selectedFile) {
-                const uploadingToast = toast.loading('Uploading profile picture...');
-                newProfilePic = await uploadToCloudinary(selectedFile);
-                toast.dismiss(uploadingToast);
-            }
-
-            const finalFormData = {
-                ...data,
-                // Use the uploaded picture URL, or null if no picture was selected
-                profilePicture: newProfilePic ? newProfilePic.secure_url : null,
-                doctorId: selectedDoctor
-            };
-
-            const registeringToast = toast.loading('Registering patient...');
-
-            const res = await fetch(`/api/customers/${hospCode}`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(finalFormData)
-            });
-
-            toast.dismiss(registeringToast);
-            
-            const result = await res.json();
-
-            if (!res.ok) {
-                // Check for a duplicate token/email error from the database
-                if (result.error && result.error.includes('email')) {
-                    // Inform the user and generate a new token automatically
-                    toast.warn('That Token was already in use. A new one has been generated. Please try submitting again.');
-                    generateAndSetToken(); // Generate a new token
-
-                    if (newProfilePic) {
-                        await deleteFromCloudinary(newProfilePic.public_id);
-                    }
-                    setSubmitLoading(false);
-                    return;
-                }
-
-                if (result.error && result.error.includes('already exists')) {
-                    throw new Error('This patient is already registered with this hospital');
-                }
-                if (result.error && result.error.includes('phone')) {
-                    throw new Error('Phone number is already registered');
-                }
-                throw new Error(result.error || result.message || 'Failed to register patient');
-            }
-
-            toast.success(result.message || 'Patient registration completed successfully!', {
-                position: "top-right", autoClose: 5000, hideProgressBar: false,
-                closeOnClick: true, pauseOnHover: true, draggable: true,
-            });
-
-            // Redirect based on role
-            if (session.user.role === 'admin') {
-                router.push("/appointments");
-            }
-            if (session.user.role === 'receptionist') {
-                router.push(`/receptionist/${hospCode}`);
-            }
-
-            reset();
-            setImagePreview('');
-            setSelectedFile(null);
-            setSelectedDoctor(null);
-            generateAndSetToken(); // Generate a new token for the next patient
-
-        } catch (error) {
-            console.error('Registration error:', error);
-            
-            toast.error(`Registration failed: ${error.message}`, {
-                position: "top-right", autoClose: 7000, hideProgressBar: false,
-                closeOnClick: true, pauseOnHover: true, draggable: true,
-            });
-            
-            if (newProfilePic) {
-                await deleteFromCloudinary(newProfilePic.public_id);
-            }
-        } finally {
-            setSubmitLoading(false);
-        }
-    };
-
+    // Fetch doctors
     useEffect(() => {
         const fetchDoctors = async () => {
-            if (!hospCode) return; // Don't fetch if no hospCode
-            
+            if (!hospCode) return setIsDataLoading(false);
             try {
                 setIsDataLoading(true);
                 const response = await fetch(`/api/get-doctors/${hospCode}`, { method: "GET" });
-                
-                if (!response.ok) {
-                    throw new Error('doctors are not added');
-                }
-                
+                if (!response.ok) throw new Error('Doctors not added');
                 const data = await response.json();
                 setDoctors(Array.isArray(data) ? data : []);
-                
-                if (Array.isArray(data) && data.length > 0) {
-                    toast.success(`${data.length} doctor${data.length > 1 ? 's' : ''} available for selection`);
-                }
             } catch (err) {
-                console.error('Error fetching doctors:', err);
                 setError(err.message);
                 setDoctors([]);
-                toast.error('Failed to load doctors. Please refresh the page and try again.');
             } finally {
                 setIsDataLoading(false);
             }
@@ -253,27 +84,144 @@ function CreatePatient() {
         fetchDoctors();
     }, [hospCode]);
 
-    const handleSelectDoctor = (doctorId) => {
-        setSelectedDoctor(doctorId);
-        const selectedDoc = doctors.find(doc => doc._id === doctorId);
-        if (selectedDoc) {
-            toast.success(`Dr. ${selectedDoc.name} selected successfully!`);
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            if (file.size > 5 * 1024 * 1024) {
+                toast.error('Image size must be less than 5MB');
+                return;
+            }
+            if (!file.type.startsWith('image/')) {
+                toast.error('Please select a valid image file');
+                return;
+            }
+            setSelectedFile(file);
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setImagePreview(reader.result);
+            };
+            reader.readAsDataURL(file);
         }
     };
 
-    const scrollCarousel = (direction) => {
-        if (carouselRef.current) {
-            const scrollAmount = direction === 'left' ? -250 : 250;
-            carouselRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    const deleteFromCloudinary = async (publicId) => {
+        if (!publicId) return;
+        try {
+            await fetch('/api/cloudinary-delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ public_id: publicId }),
+            });
+        } catch (error) {
+            console.error("Error rolling back image.", error);
         }
     };
-    
+
+    const uploadToCloudinary = async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('upload_preset', 'doctor_profiles');
+        try {
+            const response = await fetch(
+                `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`,
+                { method: 'POST', body: formData }
+            );
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error?.message || 'Failed upload');
+            return { secure_url: data.secure_url, public_id: data.public_id };
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    const addCustomerDetail = async (data) => {
+        if (!selectedDoctor) return toast.error('Please select a doctor');
+        if (!hospCode) return toast.error('No hospital selected');
+
+        setSubmitLoading(true);
+        let newProfilePic = null;
+
+        try {
+            if (selectedFile) {
+                const uploadingToast = toast.loading('Uploading photo...');
+                newProfilePic = await uploadToCloudinary(selectedFile);
+                toast.dismiss(uploadingToast);
+            }
+
+            const finalFormData = {
+                ...data,
+                profilePicture: newProfilePic ? newProfilePic.secure_url : null,
+                doctorId: selectedDoctor
+            };
+
+            const registeringToast = toast.loading('Registering patient...');
+            const res = await fetch(`/api/customers/${hospCode}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(finalFormData)
+            });
+
+            const result = await res.json();
+            toast.dismiss(registeringToast);
+
+            if (!res.ok) {
+                if (result.error && result.error.includes('email')) {
+                    toast.warn('Token in use. Generating new one...');
+                    generateAndSetToken();
+                    if (newProfilePic) await deleteFromCloudinary(newProfilePic.public_id);
+                    setSubmitLoading(false);
+                    return;
+                }
+                if (result.error?.includes('already exists')) throw new Error('Already registered here');
+                if (result.error?.includes('phone')) throw new Error('Phone in use');
+                throw new Error(result.error || result.message || 'Failed to register');
+            }
+
+            toast.success(result.message || 'Registration successful!');
+            
+            // Core Logic: Redirect based on role
+            if (session.user.role === 'admin') {
+                router.push("/appointments");
+            } else if (session.user.role === 'receptionist') {
+                router.push(`/receptionist/${hospCode}`);
+            }
+
+            reset();
+            setImagePreview('');
+            setSelectedFile(null);
+            setSelectedDoctor(null);
+            generateAndSetToken();
+
+        } catch (error) {
+            toast.error(error.message);
+            if (newProfilePic) await deleteFromCloudinary(newProfilePic.public_id);
+        } finally {
+            setSubmitLoading(false);
+        }
+    };
+
+    const handleSelectDoctor = (doctorId) => {
+        setSelectedDoctor(doctorId);
+    };
+
+    // --- Render Logic ---
+
     if (status === 'loading' || isDataLoading || hospCodeLoading) {
+        return <Loader variant="fullpage" message="Loading Form…" submessage="Preparing patient creation details." />;
+    }
+
+    if (!hospCode) {
         return (
-            <div className="flex justify-center items-center min-h-screen bg-white">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p className="text-[#1C160C] font-medium">Loading form...</p>
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 font-sans">
+                <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 text-center max-w-sm w-full">
+                    <div className="w-16 h-16 bg-orange-50 rounded-2xl flex items-center justify-center mx-auto mb-5 rotate-3">
+                        <AlertCircle className="w-8 h-8 text-orange-500" />
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">Select a Hospital</h2>
+                    <p className="text-sm text-gray-500 mb-6 leading-relaxed">You need to select a hospital before creating a patient.</p>
+                    <button onClick={() => router.push('/hospitals')} className="w-full py-3.5 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-500 transition-colors active:scale-[0.98] shadow-sm">
+                        Find Hospital
+                    </button>
                 </div>
             </div>
         );
@@ -281,284 +229,222 @@ function CreatePatient() {
 
     if (error) {
         return (
-            <div className="flex justify-center items-center min-h-screen bg-white">
-                <div className="text-center p-8 max-w-md">
-                    <AlertCircle size={48} className="text-red-500 mx-auto mb-4" />
-                    <h2 className="text-xl font-bold text-red-600 mb-2">Hospital not yet active contact doctor</h2>
-                    <p className="text-gray-600 mb-4">{error}</p>
-                    <button 
-                        onClick={() => window.location.reload()} 
-                        className="px-6 py-2 bg-[#019863] text-white rounded-lg hover:bg-[#017a4f] transition-colors"
-                    >
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 font-sans">
+                <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 text-center max-w-sm w-full">
+                    <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-5 -rotate-3">
+                        <AlertCircle className="w-8 h-8 text-red-500" />
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">Hospital Not Active</h2>
+                    <p className="text-sm text-gray-500 mb-6 leading-relaxed">{error}. Please contact support.</p>
+                    <button onClick={() => window.location.reload()} className="w-full py-3.5 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-500 transition-colors active:scale-[0.98] shadow-sm">
                         Retry
                     </button>
                 </div>
-                <ToastContainer />
             </div>
         );
     }
 
+    const inputClasses = "w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white focus:border-emerald-400 transition-all placeholder-gray-400";
+
     return (
-        <div className="relative flex size-full min-h-screen flex-col bg-[#FFFFFF] group/design-root overflow-x-hidden">
-            <ToastContainer
-                position="top-right" autoClose={5000} hideProgressBar={false}
-                newestOnTop={false} closeOnClick rtl={false}
-                pauseOnFocusLoss draggable pauseOnHover theme="light"
-                style={{ zIndex: 9999 }}
-            />
+        <div className="min-h-screen bg-white font-sans pb-24">
+            <ToastContainer position="top-center" autoClose={3000} hideProgressBar theme="colored" style={{ zIndex: 9999, top: '20px' }} />
             
-            <main className="px-4 sm:px-20 flex flex-1 justify-center py-5">
-                <div className="layout-content-container flex flex-col w-full max-w-[960px] flex-1">
-                    <div className="flex flex-wrap justify-between gap-3 p-2 sm:p-4">
-                        <p className="text-[#1C160C] text-2xl sm:text-4xl font-black leading-tight tracking-[-0.033em] w-full">
-                            Create New Patient
+            {/* ── Page header ── */}
+            <div className="bg-emerald-50/40 border-b border-emerald-100 pb-6 pt-8 md:pt-12 px-4 sticky top-0 z-20 backdrop-blur-md">
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
+                    <div>
+                        <p className="inline-block border border-emerald-200 bg-white/60 text-emerald-600 font-semibold text-[10px] px-2.5 py-0.5 rounded-full tracking-widest uppercase mb-1.5 md:mb-3">
+                            Patient Management
                         </p>
+                        <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 leading-tight tracking-tight">
+                            Create New Patient
+                        </h1>
                     </div>
+                </div>
+            </div>
+            
+            <main className="px-4 pt-6 md:pt-10 flex justify-center pb-12">
+                <div className="w-full max-w-4xl">
 
                     {status !== 'authenticated' ? (
-                        <div className="flex flex-col items-center justify-center text-center p-10 border-2 border-dashed border-gray-300 rounded-xl mt-6 bg-gray-50">
-                            <LogIn size={48} className="text-gray-400 mb-4" />
-                            <h2 className="text-xl font-bold text-gray-700 mb-2">Please Sign In to Continue</h2>
-                            <p className="text-gray-500 mb-6 max-w-md">You need to be logged in to create a new patient.</p>
-                            <button
-                                onClick={() => {
-                                    toast.loading('Redirecting to sign in...');
-                                    signIn('google');
-                                }}
-                                className="px-6 py-3 rounded-full bg-[#019863] text-white font-bold hover:bg-[#017a4f] transition-colors"
-                            >
-                                Sign In
+                        <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
+                            <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
+                                <LogIn className="w-8 h-8" />
+                            </div>
+                            <h2 className="text-xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+                            <p className="text-sm text-gray-500 mb-8 max-w-xs leading-relaxed">Please log in to manage patients.</p>
+                            <button onClick={() => signIn('google')} className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-emerald-500 transition-all active:scale-[0.98] shadow-sm">
+                                Continue with Google
                             </button>
                         </div>
                     ) : (session.user.role !== 'admin' && session.user.role !== 'doctor' && session.user.role !== 'receptionist') ? (
-                         <div className="flex flex-col items-center justify-center text-center p-10 border-2 border-dashed border-red-300 rounded-xl mt-6 bg-red-50">
+                         <div className="mt-8 flex flex-col items-center justify-center text-center p-10 border border-red-100 rounded-[2rem] bg-red-50/50">
                             <ShieldAlert size={48} className="text-red-400 mb-4" />
                             <h2 className="text-xl font-bold text-red-700 mb-2">Access Denied</h2>
-                            <p className="text-red-600 max-w-md">You do not have the required permissions to create a new patient.</p>
+                            <p className="text-red-600 max-w-md">You do not have permission to create patients.</p>
                         </div>
                     ) : !doctors || doctors.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center text-center p-10 border-2 border-dashed border-gray-300 rounded-xl mt-6 bg-gray-50">
-                            <AlertCircle size={48} className="text-gray-400 mb-4" />
-                            <h2 className="text-xl font-bold text-gray-700 mb-2">Hospital Not Active</h2>
-                            <p className="text-gray-500 max-w-md">This hospital has not added any doctors yet. Please check back later.</p>
+                        <div className="mt-8 text-center p-8 bg-orange-50 border border-orange-100 rounded-3xl">
+                            <AlertCircle className="w-10 h-10 text-orange-500 mx-auto mb-3" />
+                            <h2 className="text-lg font-bold text-gray-900 mb-1">No Doctors Available</h2>
+                            <p className="text-sm text-gray-600">Please add doctors before creating patients.</p>
                         </div>
                     ) : (
-                        <form className='flex flex-col items-center w-full space-y-4 sm:space-y-6' onSubmit={handleSubmit(addCustomerDetail)}>
-                            {/* Profile Picture Upload */}
-                            <div className="flex flex-col items-center">
-                                <div className="relative w-32 h-32 mb-4">
-                                    <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center border-2 border-[#019863] overflow-hidden">
-                                        {imagePreview ? (
-                                            <Image src={imagePreview} alt="Profile Preview" layout="fill" className="object-cover" />
-                                        ) : (
-                                            <Upload size={32} className="text-[#019863]" />
-                                        )}
+                        <form className="flex flex-col md:flex-row gap-8 lg:gap-12 items-start" onSubmit={handleSubmit(addCustomerDetail)}>
+                            
+                            {/* --- LEFT COLUMN: Upload & Doctor Selection --- */}
+                            <div className="w-full md:w-72 lg:w-80 shrink-0 space-y-8 bg-gray-50/50 md:bg-transparent rounded-3xl md:rounded-none p-5 md:p-0 border border-gray-100 md:border-transparent">
+                                
+                                {/* Profile Picture Upload */}
+                                <div className="flex flex-col items-center">
+                                    <div className="relative w-32 h-32 md:w-40 md:h-40 mb-4 group">
+                                        <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-emerald-300">
+                                            {imagePreview ? (
+                                                <Image src={imagePreview} alt="Preview" fill className="object-cover" />
+                                            ) : (
+                                                <div className="text-center text-emerald-400">
+                                                    <Upload className="w-8 h-8 md:w-10 md:h-10 mx-auto" />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
+                                        <label htmlFor="profilePicture" className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-emerald-600 text-white p-2.5 md:p-3 rounded-full cursor-pointer shadow-lg hover:bg-emerald-500 transition-colors border-2 border-white">
+                                            <Upload className="w-4 h-4 md:w-5 md:h-5" />
+                                        </label>
                                     </div>
+                                    <p className="text-[12px] font-bold text-gray-400 uppercase tracking-widest">Patient Photo (Optional)</p>
                                 </div>
-                                <input 
-                                    type="file" 
-                                    id="profilePicture" 
-                                    accept="image/*" 
-                                    onChange={handleImageChange} 
-                                    className="hidden" 
-                                />
-                                <label 
-                                    htmlFor="profilePicture" 
-                                    className="cursor-pointer px-4 py-2 rounded-full bg-[#019863] text-white font-semibold hover:bg-[#017a4f] transition-colors"
-                                >
-                                    {imagePreview ? 'Change Photo' : 'Select Photo (Optional)'}
-                                </label>
-                                <p className="text-xs text-gray-500 mt-2">Max size: 5MB • Formats: JPG, PNG, GIF</p>
-                            </div>
 
-                            {/* Form Fields */}
-                            <input 
-                                className="form-input flex w-full min-w-0 flex-1 rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                type='text' 
-                                placeholder='Enter patient full name'
-                                {...register('name', { 
-                                    required: 'Full name is required', 
-                                    minLength: { value: 3, message: 'Name must be at least 3 characters long' },
-                                    pattern: { value: /^[a-zA-Z\s]+$/, message: 'Name should only contain letters and spaces' }
-                                })} 
-                            />
-                            {errors.name && <div className='text-red-500 text-sm w-full font-medium'>{errors.name.message}</div>}
-
-                            <div className="form-input flex w-full items-center rounded-xl border border-[#E9DFCE] bg-[#FFFFFF] h-14 p-4">
-                                <label className='text-[#1C160C] flex items-center cursor-pointer'>
-                                    Male
-                                    <input type="radio" value="male" {...register("gender", { required: "Please select your gender" })} className="ml-2 accent-[#019863]" />
-                                </label>
-                                <label className='text-[#1C160C] flex items-center ml-6 cursor-pointer'>
-                                    Female
-                                    <input type="radio" value="female" {...register("gender", { required: "Please select your gender" })} className="ml-2 accent-[#019863]" />
-                                </label>
-                            </div>
-                            {errors.gender && <p className='text-red-500 text-sm w-full font-medium'>{errors.gender.message}</p>}
-
-                            <div className="w-full">
-                                <label className='font-medium text-[#1C160C] text-sm mb-1 block'>Date of Birth</label>
-                                <input 
-                                    className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                    type='date'
-                                    max={new Date().toISOString().split('T')[0]} // Prevent future dates
-                                    {...register('dob', { 
-                                        required: 'Date of birth is required',
-                                        validate: {
-                                            notFuture: value => {
-                                                const today = new Date();
-                                                const inputDate = new Date(value);
-                                                return inputDate <= today || 'Date of birth cannot be in the future';
-                                            },
-                                            minimumAge: value => {
-                                                const today = new Date();
-                                                const inputDate = new Date(value);
-                                                const age = today.getFullYear() - inputDate.getFullYear();
-                                                return age >= 0 || 'Please enter a valid date of birth';
-                                            }
-                                        }
-                                    })} 
-                                />
-                                {errors.dob && <div className='text-red-500 text-sm w-full font-medium'>{errors.dob.message}</div>}
-                            </div>
-                            <div className='w-full -mt-3 sm:-mt-5'>
-                            </div>
-
-                            <input 
-                                className="form-input flex w-full min-w-0 flex-1 rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                placeholder="Email (NoEmail? :- use ex1@gmail.com) or Token generated automatically"
-                                {...register('email')} 
-                            />
-                            {errors.email && <div className='text-red-500 text-sm w-full font-medium'>{errors.email.message}</div>}
-
-                            <input 
-                                className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                type='tel' 
-                                placeholder='Enter 10-digit phone number'
-                                {...register('phone', { 
-                                    required: 'Phone number is required', 
-                                    pattern: { 
-                                        value: /^[6-9]\d{9}$/, 
-                                        message: 'Please enter a valid 10-digit Indian phone number' 
-                                    }
-                                })} 
-                            />
-                            {errors.phone && <div className='text-red-500 text-sm w-full font-medium'>{errors.phone.message}</div>}
-
-                            <input 
-                                className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                type='text' 
-                                placeholder='Local Address like:- street , road no'
-                                {...register('localaddress', { 
-                                    required: 'Address is required',
-                                    minLength: { value: 10, message: 'Please provide a complete address' }
-                                })} 
-                            />
-                            {errors.localaddress && <div className='text-red-500 text-sm w-full font-medium'>{errors.localaddress.message}</div>}
-
-                            <div className="grid md:grid-cols-2 gap-4 w-full">
-                                <div>
-                                    <input 
-                                        className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                        type='text' 
-                                        placeholder='Enter city'
-                                        {...register('city', { 
-                                            required: 'City is required',
-                                            pattern: { value: /^[a-zA-Z\s]+$/, message: 'City name should only contain letters' }
-                                        })} 
-                                    />
-                                    {errors.city && <div className='text-red-500 text-sm w-full font-medium mt-1'>{errors.city.message}</div>}
-                                </div>
-                                <div>
-                                    <input 
-                                        className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                        type='text' 
-                                        placeholder='Enter state'
-                                        {...register('state', { 
-                                            required: 'State is required',
-                                            pattern: { value: /^[a-zA-Z\s]+$/, message: 'State name should only contain letters' }
-                                        })} 
-                                    />
-                                    {errors.state && <div className='text-red-500 text-sm w-full font-medium mt-1'>{errors.state.message}</div>}
-                                </div>
-                            </div>
-
-                            <input 
-                                className="form-input flex w-full rounded-xl text-[#1C160C] border border-[#E9DFCE] bg-[#FFFFFF] focus:border-[#019863] h-14 p-4" 
-                                type='text' 
-                                placeholder='Allergies (if any) - separate multiple with commas'
-                                {...register('allergy')} 
-                            />
-
-                            {/* Doctor Selection Carousel */}
-                            <div className="relative w-full max-w-3xl mx-auto pt-6">
-                                <h2 className="text-xl font-bold mb-4 text-[#1C160C]">Select Doctor</h2>
-                                <button 
-                                    onClick={() => scrollCarousel('left')} 
-                                    className="hidden sm:block absolute top-1/2 left-0 z-10 -translate-y-1/2 -translate-x-8 bg-white rounded-full p-2 shadow-md hover:bg-gray-100" 
-                                    type="button"
-                                >
-                                    <ChevronLeft className="w-6 h-6 text-[#019863]" />
-                                </button>
-                                <button 
-                                    onClick={() => scrollCarousel('right')} 
-                                    className="hidden sm:block absolute top-1/2 right-0 z-10 -translate-y-1/2 translate-x-8 bg-white rounded-full p-2 shadow-md hover:bg-gray-100" 
-                                    type="button"
-                                >
-                                    <ChevronRight className="w-6 h-6 text-[#019863]" />
-                                </button>
-                                <div ref={carouselRef} className="flex overflow-x-auto pb-4 pt-2 hide-scrollbar scroll-smooth snap-x snap-mandatory">
-                                    {doctors.map((doctor) => (
-                                        <div 
-                                            key={doctor._id} 
-                                            className="flex-shrink-0 w-56 mx-2 snap-start" 
-                                            onClick={(e) => { 
-                                                e.preventDefault(); 
-                                                handleSelectDoctor(doctor._id); 
-                                            }}
-                                        >
-                                            <div className={`border rounded-lg p-4 cursor-pointer transition-all h-full ${selectedDoctor === doctor._id ? 'border-2 border-[#019863] bg-[#f0f9f6] shadow-md' : 'border-[#E9DFCE] hover:border-gray-400 bg-white hover:shadow-sm'}`}>
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <div className="relative w-12 h-12 rounded-full overflow-hidden bg-[#f0f9f6] border">
-                                                        <Image src={doctor.profilePicture} alt={doctor.name} layout="fill" className="object-cover" />
+                                {/* Doctor Selection */}
+                                <div className="space-y-3">
+                                    <h3 className="text-sm font-bold text-gray-900 px-1 border-b border-gray-100 pb-2">Assign Doctor</h3>
+                                    <div className="flex md:grid md:grid-cols-2 gap-3 overflow-x-auto md:overflow-visible pb-4 md:pb-0 -mx-5 px-5 md:mx-0 md:px-0 scrollbar-none snap-x">
+                                        {doctors.map((doctor) => {
+                                            const isSelected = selectedDoctor === doctor._id;
+                                            return (
+                                                <div 
+                                                    key={doctor._id}
+                                                    onClick={() => handleSelectDoctor(doctor._id)}
+                                                    className={`relative shrink-0 w-[140px] md:w-auto snap-start rounded-2xl p-3 border transition-all cursor-pointer ${
+                                                        isSelected ? 'bg-emerald-50 border-emerald-400 shadow-sm md:ring-2 md:ring-emerald-400 md:ring-offset-1' : 'bg-white border-gray-100 hover:border-emerald-200 hover:shadow-sm'
+                                                    }`}
+                                                >
+                                                    {isSelected && (
+                                                        <div className="absolute top-2 right-2 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center shadow-sm z-10">
+                                                            <Check className="w-3 h-3 text-white" strokeWidth={3} />
+                                                        </div>
+                                                    )}
+                                                    <div className="relative w-12 h-12 md:w-16 md:h-16 mx-auto rounded-full overflow-hidden mb-2 border-2 border-white shadow-sm bg-gray-50">
+                                                        <Image src={doctor.profilePicture} alt={doctor.name} fill className="object-cover" />
                                                     </div>
-                                                    <div className={`w-6 h-6 rounded-full border flex items-center justify-center bg-white ${selectedDoctor === doctor._id ? 'border-[#019863]' : 'border-gray-300'}`}>
-                                                        {selectedDoctor === doctor._id && <Check className="w-4 h-4 text-[#019863]" />}
+                                                    <div className="text-center">
+                                                        <h4 className="text-xs md:text-sm font-bold text-gray-900 truncate mb-0.5">{doctor.name}</h4>
+                                                        <p className="text-[9px] md:text-[10px] text-emerald-600 font-semibold uppercase tracking-wider truncate">{doctor.specialization}</p>
                                                     </div>
                                                 </div>
-                                                <h3 className="font-semibold text-base text-[#1C160C] truncate">{doctor.name}</h3>
-                                                <p className="text-sm text-gray-500">{doctor.specialization}</p>
-                                                <p className="text-xs text-gray-400 mt-1">Click to select</p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                                {selectedDoctor && (
-                                    <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-200 text-center">
-                                        <p className="font-medium text-green-800">
-                                            ✓ Selected: Dr. {doctors.find(doc => doc._id === selectedDoctor)?.name}
-                                        </p>
+                                            )
+                                        })}
                                     </div>
-                                )}
+                                </div>
                             </div>
-                            <style jsx>{`.hide-scrollbar::-webkit-scrollbar { display: none; }`}</style>
-                            
-                            <div className="w-full flex justify-center pt-6">
-                                <button 
-                                    className="w-full max-w-xs cursor-pointer items-center justify-center flex rounded-full h-12 px-5 bg-[#019863] text-white font-bold hover:bg-[#017a4f] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed" 
-                                    role="button" 
-                                    type='submit' 
-                                    disabled={submitLoading}
-                                >
-                                    {submitLoading ? (
-                                        <div className="flex items-center gap-2">
-                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                                            <span>Registering...</span>
-                                        </div>
-                                    ) : (
-                                        'Submit Registration'
-                                    )}
-                                </button>
+
+                            <hr className="border-gray-100 md:hidden w-full" />
+
+                            {/* --- RIGHT COLUMN: Form --- */}
+                            <div className="flex-1 w-full bg-white md:bg-gray-50/40 md:border md:border-gray-100 md:p-8 md:rounded-[2rem] md:shadow-sm flex flex-col h-full">
+                                <div className="space-y-4 md:space-y-5">
+                                    <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-2">Patient Details</h3>
+                                    
+                                    <div className="relative">
+                                        <User className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                        <input className={inputClasses} type='text' placeholder='Patient Full Name' {...register('name', { required: 'Name is required' })} />
+                                        {errors.name && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.name.message}</p>}
+                                    </div>
+
+                                    <div className="flex gap-3">
+                                        <label className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border cursor-pointer transition-all ${
+                                            watch('gender') === 'male' ? 'bg-emerald-50 border-emerald-400 shadow-sm ring-1 ring-emerald-400' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-emerald-200'
+                                        }`}>
+                                            <input type="radio" value="male" {...register("gender", { required: "Select gender" })} className="hidden" />
+                                            {watch('gender') === 'male' && <Check size={16} className="text-emerald-600" />}
+                                            <span className={`text-sm font-semibold ${watch('gender') === 'male' ? 'text-emerald-700' : 'text-gray-700'}`}>Male</span>
+                                        </label>
+                                        <label className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border cursor-pointer transition-all ${
+                                            watch('gender') === 'female' ? 'bg-emerald-50 border-emerald-400 shadow-sm ring-1 ring-emerald-400' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-emerald-200'
+                                        }`}>
+                                            <input type="radio" value="female" {...register("gender", { required: "Select gender" })} className="hidden" />
+                                            {watch('gender') === 'female' && <Check size={16} className="text-emerald-600" />}
+                                            <span className={`text-sm font-semibold ${watch('gender') === 'female' ? 'text-emerald-700' : 'text-gray-700'}`}>Female</span>
+                                        </label>
+                                    </div>
+
+                                    <div className="relative">
+                                        <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
+                                        <input className={`${inputClasses} custom-date-input`} type='date' max={new Date().toISOString().split('T')[0]} {...register('dob', { required: 'Date of birth is required' })} />
+                                        {errors.dob && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.dob.message}</p>}
+                                    </div>
+
+                                    <div className="relative">
+                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 flex items-center justify-center font-bold text-xs">ID</div>
+                                        <input className={`${inputClasses} bg-gray-100 font-mono`} type='text' placeholder='Token/Email' {...register('email')} />
+                                        <p className="text-[10px] text-gray-400 mt-1 pl-1 italic">Generated automatically. Can be replaced with actual email if known.</p>
+                                    </div>
+
+                                    <div className="relative">
+                                        <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                        <input className={inputClasses} type='tel' placeholder='Mobile Number' {...register('phone', { required: 'Phone required', pattern: { value: /^[6-9]\d{9}$/, message: 'Invalid Indian phone' }})} />
+                                        {errors.phone && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.phone.message}</p>}
+                                    </div>
+
+                                    <div className="relative">
+                                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                        <input className={inputClasses} type='text' placeholder='Complete Address' {...register('localaddress', { required: 'Address required' })} />
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <input className={`${inputClasses} pl-4`} type='text' placeholder='City' {...register('city', { required: true })} />
+                                        <input className={`${inputClasses} pl-4`} type='text' placeholder='State' {...register('state', { required: true })} />
+                                    </div>
+
+                                    <div className="relative">
+                                        <Activity className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                        <input className={inputClasses} type='text' placeholder='Allergies (if any)' {...register('allergy')} />
+                                    </div>
+                                </div>
+                                
+                                <style jsx>{`
+                                    .custom-date-input::-webkit-calendar-picker-indicator {
+                                        background: transparent;
+                                        bottom: 0;
+                                        color: transparent;
+                                        cursor: pointer;
+                                        height: auto;
+                                        left: 0;
+                                        position: absolute;
+                                        right: 0;
+                                        top: 0;
+                                        width: auto;
+                                    }
+                                    .scrollbar-none::-webkit-scrollbar { display: none; }
+                                `}</style>
+
+                                <div className="pt-8 pb-4 bottom-0 sticky md:static md:mt-auto md:pb-0 z-10 bg-gradient-to-t from-white via-white md:bg-none to-transparent">
+                                    <button 
+                                        className="w-full h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-emerald-600/20 bg-emerald-600 text-white font-bold text-base md:text-lg hover:bg-emerald-500 hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2" 
+                                        type='submit' 
+                                        disabled={submitLoading}
+                                    >
+                                        {submitLoading ? (
+                                            <>
+                                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                                <span>Registering...</span>
+                                            </>
+                                        ) : (
+                                            'Create Patient'
+                                        )}
+                                    </button>
+                                </div>
                             </div>
                         </form>
                     )}

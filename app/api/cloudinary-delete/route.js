@@ -2,6 +2,7 @@
 // This route requires your Cloudinary API Key and Secret
 import { NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
+import { withAuth } from '@/app/lib/authMiddleware';
 
 cloudinary.config({
     cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -10,7 +11,7 @@ cloudinary.config({
     secure: true
 });
 
-export async function POST(req) {
+export const POST = withAuth(async (req) => {
     try {
         const { public_id } = await req.json();
 
@@ -36,4 +37,4 @@ export async function POST(req) {
         console.error("Cloudinary Delete API Error:", error);
         return NextResponse.json({ message: "Internal server error during image deletion." }, { status: 500 });
     }
-}
+}, { allowedRoles: ['admin', 'doctor'] });

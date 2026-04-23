@@ -2,38 +2,12 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import Technician from '@/models/technician';
 import HospitalData from '@/models/HospitalData';
-import { getServerSession } from 'next-auth'; // Standard import
-import { authOptions } from '../../../auth/[...nextauth]/route'; // Adjust path if needed
-
-// --- Helper Function for Security ---
-async function authorizeAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return { 
-      error: NextResponse.json(
-        { success: false, message: "Unauthorized: Not logged in" }, 
-        { status: 401 }
-      ) 
-    };
-  }
-  if (session.user.role !== 'admin') {
-    return { 
-      error: NextResponse.json(
-        { success: false, message: "Forbidden: Access restricted to admins" }, 
-        { status: 403 }
-      ) 
-    };
-  }
-  return { session };
-}
+import { withAuth } from '@/app/lib/authMiddleware';
 
 // --------------------------------------------------
 // --- 1. GET (Fetch a Single Technician) ---
 // --------------------------------------------------
-export async function GET(request, context) {
-  // Admin-only Security
-  const { error: authError } = await authorizeAdmin();
-  if (authError) return authError;
+export const GET = withAuth(async (request, context) => {
 
   // --- NEXT.JS 15 FIX: Await params first ---
   const { HospCode, techEmail } = await context.params;
@@ -77,15 +51,12 @@ export async function GET(request, context) {
       { status: 500 }
     );
   }
-}
+}, { allowedRoles: ['admin'] });
 
 // --------------------------------------------------
 // --- 2. PUT (Edit a Single Technician) ---
 // --------------------------------------------------
-export async function PUT(request, context) {
-  // Admin-only Security
-  const { error: authError } = await authorizeAdmin();
-  if (authError) return authError;
+export const PUT = withAuth(async (request, context) => {
   
   // --- NEXT.JS 15 FIX: Await params first ---
   const { HospCode, techEmail } = await context.params;
@@ -140,15 +111,12 @@ export async function PUT(request, context) {
       { status: 500 }
     );
   }
-}
+}, { allowedRoles: ['admin'] });
 
 // --------------------------------------------------
 // --- 3. DELETE (Delete a Single Technician) ---
 // --------------------------------------------------
-export async function DELETE(request, context) {
-  // Admin-only Security
-  const { error: authError } = await authorizeAdmin();
-  if (authError) return authError;
+export const DELETE = withAuth(async (request, context) => {
   
   // --- NEXT.JS 15 FIX: Await params first ---
   const { HospCode, techEmail } = await context.params;
@@ -206,4 +174,4 @@ export async function DELETE(request, context) {
       { status: 500 }
     );
   }
-}
+}, { allowedRoles: ['admin'] });

@@ -4,8 +4,9 @@ import Invitation from '@/models/Invitation';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function GET(req) {
+export const GET = withAuth(async (req) => {
     try {
         await connectdb();
 
@@ -14,10 +15,6 @@ export async function GET(req) {
             setHeader: (name, value) => {},
         };
         const session = await getServerSession(req, mockRes, authOptions);
-
-        if (!session?.user?.email) {
-            return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-        }
 
         // We could theoretically check if session.user.role === 'patient', but sometimes role strings vary. 
         // Best to just check if they exist in the Customers database.
@@ -45,4 +42,4 @@ export async function GET(req) {
             { status: 500 }
         );
     }
-}
+}, { allowedRoles: ['doctor', 'admin', 'patient'] });

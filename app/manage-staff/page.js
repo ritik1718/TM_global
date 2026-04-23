@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { FiEdit, FiTrash2, FiPlus, FiUser, FiMonitor } from 'react-icons/fi';
+import { FiEdit, FiTrash2, FiPlus, FiUser, FiMonitor, FiPhone, FiBriefcase } from 'react-icons/fi';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
+import Sidebar from '@/components/AdminSidebar';
 
 export default function StaffManagementPage() {
   // --- State ---
@@ -163,21 +165,11 @@ export default function StaffManagementPage() {
 
   // --- Render Helpers ---
   const renderLoading = () => (
-    <div className="flex justify-center items-center min-h-[400px]">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-        <p className="text-lg text-gray-600">Loading staff data...</p>
-      </div>
-    </div>
+    <Loader variant="inline" message="Loading staff data..." />
   );
 
   const renderAuthLoading = () => (
-    <div className="flex justify-center items-center min-h-screen">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
-        <p className="text-lg text-green-600 font-semibold">Loading Dashboard...</p>
-      </div>
-    </div>
+    <Loader variant="fullpage" message="Loading Dashboard..." submessage="Verifying admin credentials." />
   );
 
   const renderError = () => (
@@ -191,93 +183,87 @@ export default function StaffManagementPage() {
     </div>
   );
 
-  const renderTable = (data, type) => {
+  const renderCards = (data, type) => {
     if (data.length === 0) {
       return (
-        <tr>
-          <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
-            No {type} found.
-          </td>
-        </tr>
+        <div className="col-span-full py-10 text-center text-gray-500 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+          No {type} found.
+        </div>
       );
     }
 
-    return data.map((person) => (
-      <tr key={person._id || person.id || person.email} className="hover:bg-gray-50">
-        {/* Name & Email */}
-        <td className="px-6 py-4 whitespace-nowrap">
-          <div className="flex items-center">
-            {/* Show Profile Pic if available */}
-            {person.profilePicture ? (
-              <img src={person.profilePicture} alt="" className="h-8 w-8 rounded-full mr-3 object-cover border" />
-            ) : (
-              <div className="h-8 w-8 rounded-full mr-3 bg-gray-200 flex items-center justify-center text-xs text-gray-500">
-                N/A
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+        {data.map((person) => (
+          <div key={person._id || person.id || person.email} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow p-5 flex flex-col relative group">
+            {/* Status Badge */}
+            <div className="absolute top-4 right-4">
+              {person.isActive !== false ? (
+                <span className="px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-full bg-emerald-50 text-[#019863] border border-emerald-100">
+                  Active
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-full bg-red-50 text-red-600 border border-red-100">
+                  Inactive
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center mb-4 mt-2">
+              {person.profilePicture ? (
+                <img src={person.profilePicture} alt={person.name} className="h-14 w-14 rounded-full object-cover border-2 border-gray-50 shadow-sm" />
+              ) : (
+                <div className="h-14 w-14 rounded-full bg-emerald-50 flex items-center justify-center text-xl font-bold text-[#019863] shadow-sm">
+                  {person.name?.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="ml-4">
+                <h3 className="text-base font-bold text-gray-900 group-hover:text-[#019863] transition-colors line-clamp-1">{person.name}</h3>
+                <p className="text-xs font-medium text-gray-500 line-clamp-1">{person.email}</p>
               </div>
-            )}
-            <div>
-              <div className="text-sm font-medium text-gray-900">{person.name}</div>
-              <div className="text-sm text-gray-500">{person.email}</div>
+            </div>
+
+            <div className="space-y-2 mb-6 flex-1">
+              <div className="flex items-center text-sm text-gray-600">
+                <FiPhone className="mr-2.5 text-gray-400" size={15} />
+                <span>{person.phone || 'N/A'}</span>
+              </div>
+              <div className="flex items-center text-sm text-gray-600">
+                <FiBriefcase className="mr-2.5 text-gray-400" size={15} />
+                <span className="line-clamp-1">{person.department || 'N/A'} - {person.jobTitle || 'Staff'}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-4 border-t border-gray-50 mt-auto">
+              <Link
+                href={type === 'technicians' 
+                  ? `/edit-technician/${person.email}` 
+                  : `/receptionist/edit/${person._id || person.id}`} 
+                className="flex items-center justify-center gap-2 flex-1 py-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors mr-2"
+              >
+                <FiEdit size={16} /> Edit
+              </Link>
+              <button
+                onClick={() => {
+                  if (type === 'technicians') {
+                    handleDeleteTechnician(person.email);
+                  } else {
+                    handleDeleteReceptionist(
+                      person._id || person.id, 
+                      person.name, 
+                      person.profilePicturePublicId
+                    );
+                  }
+                }}
+                className="flex items-center justify-center gap-2 flex-1 py-2 text-sm font-semibold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition-colors ml-2"
+              >
+                <FiTrash2 size={16} /> Delete
+              </button>
             </div>
           </div>
-        </td>
-
-        {/* Contact */}
-        <td className="px-6 py-4 whitespace-nowrap">
-          <div className="text-sm text-gray-900">{person.phone}</div>
-        </td>
-
-        {/* Role */}
-        <td className="px-6 py-4 whitespace-nowrap">
-          <div className="text-sm font-medium text-gray-900">{person.department}</div>
-          <div className="text-sm text-gray-500">{person.jobTitle}</div>
-        </td>
-
-        {/* Status */}
-        <td className="px-6 py-4 whitespace-nowrap">
-          {person.isActive !== false ? (
-            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-              Active
-            </span>
-          ) : (
-            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
-              Inactive
-            </span>
-          )}
-        </td>
-
-        {/* Actions */}
-        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-4">
-          <Link
-            href={type === 'technicians' 
-              ? `/edit-technician/${person.email}` 
-              : `/receptionist/edit/${person._id || person.id}`} 
-            className="text-indigo-600 hover:text-indigo-900"
-            title="Edit"
-          >
-            <FiEdit className="h-5 w-5 inline" />
-          </Link>
-
-          <button
-            onClick={() => {
-              if (type === 'technicians') {
-                handleDeleteTechnician(person.email);
-              } else {
-                handleDeleteReceptionist(
-                  person._id || person.id, 
-                  person.name, 
-                  person.profilePicturePublicId
-                );
-              }
-            }}
-            className="text-red-600 hover:text-red-900"
-            title="Delete"
-          >
-            <FiTrash2 className="h-5 w-5 inline" />
-          </button>
-        </td>
-      </tr>
-    ));
+        ))}
+      </div>
+    );
   };
 
   // --- Show loading while checking auth ---
@@ -292,123 +278,90 @@ export default function StaffManagementPage() {
 
   // --- Main Render ---
   return (
-    <div className="container mx-auto max-w-7xl p-4">
-      {/* Admin Header */}
-      <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">Staff Management (Admin Only)</h1>
-            <p className="text-gray-600">
-              Welcome, <strong>{session?.user?.name || 'Admin'}</strong> | 
-              <Link href="/" className="ml-2 text-blue-600 hover:text-blue-800 underline">
-                Logout
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col md:flex-row justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-gray-800 mb-4 md:mb-0">
-          Manage Staff
-        </h2>
-        
-        {/* Add Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link 
-            href="/add-technician" 
-            className="flex items-center justify-center bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 transition-colors shadow-sm hover:shadow-md font-medium text-sm"
-          >
-            <FiPlus className="mr-2 flex-shrink-0"/> 
-            <span>Add Technician</span>
-          </Link>
+    <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
+      <Sidebar userRole="admin" activePage="Manage Staff" />
+      <div className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+        <div className="max-w-6xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8 mt-4 md:mt-0">
           
-          <Link 
-            href="/add-receptionist" 
-            className="flex items-center justify-center bg-[#019863] text-white px-4 py-2.5 rounded-lg hover:bg-[#017a4f] transition-colors shadow-sm hover:shadow-md font-medium text-sm"
-          >
-            <FiPlus className="mr-2 flex-shrink-0"/> 
-            <span>Add Receptionist</span>
-          </Link>
-
-          <Link 
-            href={`/technician/${hospCode}`} 
-            className="flex items-center justify-center bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 transition-colors shadow-sm hover:shadow-md font-medium text-sm"
-          >
-            <span>Technician Portal</span>
-          </Link>
-
-          <Link 
-            href={`/receptionist/${hospCode}`} 
-            className="flex items-center justify-center bg-[#019863] text-white px-4 py-2.5 rounded-lg hover:bg-[#017a4f] transition-colors shadow-sm hover:shadow-md font-medium text-sm"
-          >
-            <span>Receptionist Portal</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
-        <button
-          className={`flex items-center py-2 px-6 font-medium text-sm focus:outline-none transition-colors duration-200 ${
-            activeTab === 'technicians'
-              ? 'border-b-2 border-blue-500 text-blue-600'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-          onClick={() => setActiveTab('technicians')}
-        >
-          <FiMonitor className="mr-2" />
-          Technicians
-        </button>
-        <button
-          className={`flex items-center py-2 px-6 font-medium text-sm focus:outline-none transition-colors duration-200 ${
-            activeTab === 'receptionists'
-              ? 'border-b-2 border-[#019863] text-[#019863]'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-          onClick={() => setActiveTab('receptionists')}
-        >
-          <FiUser className="mr-2" />
-          Receptionists
-        </button>
-      </div>
-
-      {/* Content Area */}
-      <div className="bg-white rounded-lg shadow-md overflow-hidden min-h-[400px]">
-        {isLoading && renderLoading()}
-        {error && !isLoading && renderError()}
-
-        {!isLoading && !error && (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Contact
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Role
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {activeTab === 'technicians' 
-                  ? renderTable(technicians, 'technicians')
-                  : renderTable(receptionists, 'receptionists')
-                }
-              </tbody>
-            </table>
+          {/* Admin Header */}
+          <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Manage Staff</h1>
+            <p className="text-sm text-gray-500 mt-1">Manage technicians and receptionists for your hospital.</p>
           </div>
-        )}
+
+          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-8 gap-6">
+            {/* Tabs - Modern Pill Design */}
+            <div className="flex p-1 bg-gray-100/80 rounded-xl w-full md:w-auto overflow-x-auto hide-scrollbar">
+              <button
+                className={`flex-1 md:flex-none flex items-center justify-center py-2.5 px-6 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === 'technicians'
+                    ? 'bg-white text-[#019863] shadow-sm ring-1 ring-gray-200/50'
+                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
+                }`}
+                onClick={() => setActiveTab('technicians')}
+              >
+                <FiMonitor className="mr-2 h-4 w-4" />
+                Technicians
+              </button>
+              <button
+                className={`flex-1 md:flex-none flex items-center justify-center py-2.5 px-6 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === 'receptionists'
+                    ? 'bg-white text-[#019863] shadow-sm ring-1 ring-gray-200/50'
+                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
+                }`}
+                onClick={() => setActiveTab('receptionists')}
+              >
+                <FiUser className="mr-2 h-4 w-4" />
+                Receptionists
+              </button>
+            </div>
+            
+            {/* Add Buttons */}
+            <div className="grid grid-cols-2 md:flex md:flex-wrap gap-3 w-full xl:w-auto">
+              <Link 
+                href="/add-technician" 
+                className="flex items-center justify-center bg-gray-900 text-white px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <FiPlus className="mr-1.5 flex-shrink-0 h-4 w-4"/> 
+                <span>Add Tech</span>
+              </Link>
+              
+              <Link 
+                href="/add-receptionist" 
+                className="flex items-center justify-center bg-[#019863] text-white px-4 py-2.5 rounded-xl hover:bg-[#017a4f] transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <FiPlus className="mr-1.5 flex-shrink-0 h-4 w-4"/> 
+                <span>Add Recep</span>
+              </Link>
+
+              <Link 
+                href={`/technician/${hospCode}`} 
+                className="flex items-center justify-center bg-white text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <span>Tech Portal</span>
+              </Link>
+
+              <Link 
+                href={`/receptionist/${hospCode}`} 
+                className="flex items-center justify-center bg-white text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <span>Recep Portal</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Content Area */}
+          <div className="min-h-[400px]">
+            {isLoading && renderLoading()}
+            {error && !isLoading && renderError()}
+
+            {!isLoading && !error && (
+              activeTab === 'technicians' 
+                ? renderCards(technicians, 'technicians')
+                : renderCards(receptionists, 'receptionists')
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

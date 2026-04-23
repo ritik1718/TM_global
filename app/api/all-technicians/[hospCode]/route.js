@@ -3,31 +3,14 @@ import { getServerSession } from 'next-auth'; // CHANGED: standard import
 import { authOptions } from '../../auth/[...nextauth]/route'; // See Note 2 below
 import { connectdb } from '@/database/db';
 import Technician from '@/models/technician';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function GET(request, { params }) {
+export const GET = withAuth(async (request, { params }) => {
   try {
     // 1. Next.js 15 FIX: Params is now a Promise
     // You must await params before destructuring in newer Next.js versions
     const resolvedParams = await params;
     const { hospCode } = resolvedParams;
-
-    // 2. Authentication
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-      return NextResponse.json(
-        { message: "Unauthorized: Not logged in." },
-        { status: 401 }
-      );
-    }
-
-    // 3. Authorization
-    if (session.user.role !== 'admin') {
-      return NextResponse.json(
-        { message: "Forbidden: Access is restricted to administrators only." },
-        { status: 403 }
-      );
-    }
 
     if (!hospCode) {
       return NextResponse.json(
@@ -51,4 +34,4 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+}, { allowedRoles: ['admin', 'doctor', 'receptionist'] });

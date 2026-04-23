@@ -7,9 +7,10 @@ import moment from 'moment'
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 // Importing necessary icons from lucide-react
-import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, CalendarPlus, CalendarX2 } from 'lucide-react';
+import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, CalendarPlus, CalendarX2, ArrowRight, UserCircle, MapPin, Phone, Mail, Activity, Lock, Clock } from 'lucide-react';
 import GenerateReport from '@/components/generateReport';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 // --- Reusable Appointment Status Component ---
 const AppointmentStatus = ({ status }) => {
@@ -20,86 +21,99 @@ const AppointmentStatus = ({ status }) => {
     if (isCanceled) currentIndex = -1;
 
     const statusConfig = {
-        'Not Approved': { icon: <FileClock className="w-5 h-5" />, text: "Pending doctor's approval." },
-        'Approved': { icon: <Calendar className="w-5 h-5" />, text: "Your appointment is confirmed." },
-        'ALLDONE': { icon: <Check className="w-5 h-5" />, text: "Appointment completed." },
-        'CANCELED': { icon: <Ban className="w-5 h-5" />, text: "This appointment has been canceled." }
+        'Not Approved': { icon: <FileClock className="w-5 h-5 md:w-6 md:h-6" />, text: "Pending doctor's approval" },
+        'Approved': { icon: <Calendar className="w-5 h-5 md:w-6 md:h-6" />, text: "Your appointment is confirmed" },
+        'ALLDONE': { icon: <Check className="w-5 h-5 md:w-6 md:h-6" />, text: "Appointment completed" },
+        'CANCELED': { icon: <Ban className="w-5 h-5 md:w-6 md:h-6" />, text: "This appointment has been canceled" }
     };
     const currentStatusInfo = statusConfig[status];
 
     return (
-        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
-            <h2 className="text-lg font-bold mb-4">Appointment Status</h2>
-            <div className="relative flex items-center justify-between w-full mb-4">
-                <div className="absolute left-0 top-1/2 w-full h-1 bg-gray-200 transform -translate-y-1/2"></div>
+        <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] mb-6">
+            <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-8">Appointment Journey</h3>
+            
+            {/* Minimal Progress Bar */}
+            <div className="relative flex items-center justify-between w-full mb-4 px-2 sm:px-6">
+                <div className="absolute left-4 right-4 sm:left-8 sm:right-8 top-1/2 h-px bg-gray-200 transform -translate-y-1/2"></div>
                 {steps.map((step, index) => {
-                    const isCompleted = !isCanceled && index < currentIndex;
+                    const isCompleted = !isCanceled && index <= currentIndex;
                     const isCurrent = !isCanceled && index === currentIndex;
-                    let bgColor = isCompleted ? 'bg-green-500' : isCurrent ? 'bg-blue-500' : 'bg-gray-300';
                     return (
-                        <div key={step} className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center ${bgColor}`}>
-                           <div className="w-3 h-3 bg-white rounded-full"></div>
+                        <div key={step} className="relative z-10 flex flex-col items-center gap-3">
+                            <div className={`w-3 h-3 rounded-full transition-all duration-300 ring-4 ring-white ${isCompleted ? 'bg-emerald-600' : 'bg-gray-300'}`}></div>
+                            <span className={`absolute top-6 whitespace-nowrap text-[10px] sm:text-xs font-semibold tracking-wider ${isCurrent ? 'text-emerald-700 font-bold' : isCompleted ? 'text-gray-900' : 'text-gray-400'}`}>
+                                {step}
+                            </span>
                         </div>
                     );
                 })}
             </div>
-            <div className="flex justify-between text-xs text-gray-500 mb-6">
-                {steps.map(step => <span key={step} className="w-1/3 text-center">{step}</span>)}
+            
+            <div className="mt-16 pt-6 border-t border-gray-100">
+                {currentStatusInfo && (
+                    <div className={`flex items-center gap-3 p-4 rounded-2xl ${isCanceled ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isCanceled ? 'bg-red-100 text-red-500' : 'bg-white shadow-sm text-emerald-600'}`}>
+                            {currentStatusInfo.icon}
+                        </div>
+                        <p className="font-semibold text-sm sm:text-base">{currentStatusInfo.text}</p>
+                    </div>
+                )}
             </div>
-            {currentStatusInfo && (
-                <div className={`flex items-center gap-3 p-4 rounded-lg ${isCanceled ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
-                    {currentStatusInfo.icon}
-                    <p className="font-medium">{currentStatusInfo.text}</p>
-                </div>
-            )}
         </div>
     );
 };
 
 // --- Reusable Action Buttons Component ---
 const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patientDates }) => {
-    // Destructure all handlers, including the new bookFollowUp
     const { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate, bookFollowUp } = handlers;
     
+    // Common mobile-app input classes
+    const inputClasses = "w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 transition-all placeholder-gray-400";
+    
     return (
-        <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
-             <h2 className="text-lg font-bold mb-4">Actions</h2>
-            <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-                <Link href={`/editCustomer/${email}`} className="flex-1 sm:flex-none">
-                    <button className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gray-100 text-gray-800 font-semibold hover:bg-gray-200 transition-colors">
-                        <Pencil size={16} /> Edit Profile
+        <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] mb-6">
+             <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-4">Available Actions</h3>
+            
+             <div className="flex flex-col sm:flex-row flex-wrap gap-3 mb-6">
+                <Link href={`/editCustomer/${email}`} className="w-full sm:w-auto">
+                    <button className="w-full justify-center flex items-center gap-2 px-5 py-3 bg-white border border-gray-200 hover:border-emerald-200 hover:bg-emerald-50 text-gray-700 rounded-xl text-sm font-semibold transition-all shadow-sm">
+                        <Pencil size={18} className="text-gray-400" /> Edit Profile
                     </button>
                 </Link>
+                
                 {status === 'Approved' && (
-                    <button onClick={PostCancleStatus} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-100 text-red-700 font-semibold hover:bg-red-200 transition-colors">
-                        <XCircle size={16} /> Cancel Appointment
+                    <button onClick={PostCancleStatus} className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-white border border-gray-200 hover:border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-semibold transition-all shadow-sm">
+                        <XCircle size={18} /> Cancel Appointment
                     </button>
                 )}
-                {(status === 'Approved' || status === 'CANCELED' || status === 'Not Approved') && (
-                    <div className="w-full sm:w-auto flex-1 sm:flex-none flex flex-col gap-2">
-                         <button onClick={PostPatientDate} className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-100 text-blue-700 font-semibold hover:bg-blue-200 transition-colors">
-                            <CalendarPlus size={16} /> Request Reschedule
-                        </button>
-                        <input type="date" onChange={handlePtDate} value={patientDate} className="w-full px-4 py-2 rounded-lg bg-gray-100 border-gray-300 border"/>
-                    </div>
-                )}
+                
                 {patientDates?.length > 0 && (
-                       <button onClick={clearPatientDates} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-100 text-red-700 font-semibold hover:bg-red-200 transition-colors">
-                            <CalendarX2 size={16} /> Clear Preferred Dates
+                       <button onClick={clearPatientDates} className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-white border border-gray-200 hover:border-red-200 hover:bg-red-50 text-gray-700 rounded-xl text-sm font-semibold transition-all shadow-sm">
+                            <CalendarX2 size={18} className="text-gray-400" /> Clear Dates
                        </button>
                 )}
+                
                 {status === 'ALLDONE' && (
-                       // --- MODIFICATION: onClick handler is now bookFollowUp ---
-                       <button onClick={bookFollowUp} className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-green-100 text-green-700 font-semibold hover:bg-green-200 transition-colors">
-                            <History size={16} /> Book Follow-up
+                       <button onClick={bookFollowUp} className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
+                            <History size={18} /> Request Follow-up
                        </button>
                 )}
+                
                 {latestPrescriptionPdf && (
-                       <a href={latestPrescriptionPdf} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200 transition-colors">
-                            <Download size={16} /> View Prescription
+                       <a href={latestPrescriptionPdf} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-emerald-600 text-white hover:bg-emerald-500 rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
+                            <Download size={18} /> Prescription
                        </a>
                 )}
             </div>
+
+            {(status === 'Approved' || status === 'CANCELED' || status === 'Not Approved') && (
+                <div className="flex flex-col sm:flex-row gap-3 items-center p-5 bg-white border border-gray-100 shadow-sm rounded-2xl">
+                    <input type="date" onChange={handlePtDate} value={patientDate} className={inputClasses}/>
+                    <button onClick={PostPatientDate} className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md hover:bg-emerald-500 hover:shadow-lg transition-all active:scale-[0.98]">
+                        <CalendarPlus size={18} /> Reschedule
+                    </button>
+                </div>
+            )}
         </div>
     );
 };
@@ -119,22 +133,16 @@ const Dashboard = () => {
   });
   const [age, setAge] = useState("");
   const [patientDate, setPatientdate] = useState("");
-  const [doctorInfo, setDoctorInfo] = useState(null);
   const [accessCodes, setAccessCodes] = useState([]);
 
-  const Pemail = session?.user?.email; // Use session email directly
+  const Pemail = session?.user?.email;
 
-  // Check hospital selection
   useEffect(() => {
     if (status === 'loading' || hospCodeLoading) return;
-    if (!hospCode && status === 'authenticated') {
-      router.push('/hospitals');
-    }
+    if (!hospCode && status === 'authenticated') router.push('/hospitals');
   }, [hospCode, hospCodeLoading, status, router]);
 
-  const handlePtDate = (e) => {
-    setPatientdate(e.target.value);
-  }
+  const handlePtDate = (e) => setPatientdate(e.target.value);
 
   const PostPatientDate = async () => {
     try {
@@ -144,21 +152,19 @@ const Dashboard = () => {
         body: JSON.stringify({ PatientDate: patientDate })
       });
       const details = await res.json();
-      if (details.error) { alert(details.error) } else { alert(details.message); }
+      if (details.error) alert(details.error); else alert(details.message);
       setPatientdate("");
       refresh();
-    } catch (error) { console.error("Error posting patient date:", error); }
+    } catch (error) { console.error(error); }
   }
 
   const clearPatientDates = async () => {
     try {
-      const res = await fetch(`/api/PatientDate/${hospCode}/${Pemail}`, {
-        method: 'DELETE',
-      });
+      const res = await fetch(`/api/PatientDate/${hospCode}/${Pemail}`, { method: 'DELETE' });
       const data = await res.json();
-      if (data.error) { alert(data.error); } else { alert(data.message); }
+      if (data.error) alert(data.error); else alert(data.message);
       refresh();
-    } catch (error) { console.error("Error clearing patient dates:", error); }
+    } catch (error) { console.error(error); }
   }
 
   const PostCancleStatus = async () => {
@@ -168,30 +174,23 @@ const Dashboard = () => {
         headers: { 'content-type': 'application/json' },
       });
       const details = await res.json();
-      if (details.error) { alert(details.error) } else { alert(details.message); }
+      if (details.error) alert(details.error); else alert(details.message);
       refresh();
-    } catch (error) { console.error("Error posting cancel status:", error); }
+    } catch (error) { console.error(error); }
   }
 
-  // --- NEW FUNCTION for booking a follow-up ---
   const bookFollowUp = async () => {
     try {
         const res = await fetch(`/api/Not-Approved-Post/${hospCode}/${Pemail}`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({}) // Sending an empty body as the action is in the URL
+            body: JSON.stringify({})
         });
         const details = await res.json();
-        if (details.error) {
-            alert(details.error);
-        } else {
-            alert(details.message || "Follow-up requested successfully! Your appointment is now pending approval.");
-        }
-        refresh(); // Refresh to show the new "Not Approved" status
-    } catch (error) {
-        console.error("Error booking follow-up:", error);
-        alert("An error occurred while booking the follow-up.");
-    }
+        if (details.error) alert(details.error);
+        else alert(details.message || "Follow-up requested successfully! Your appointment is now pending approval.");
+        refresh();
+    } catch (error) { console.error(error); alert("An error occurred."); }
   }
 
   const getPatientByGmail = async () => {
@@ -210,11 +209,10 @@ const Dashboard = () => {
           time: patientData.customer.Ptime || [],
           prescription: patientData.customer.Prescription || []
         });
-        // We no longer need an extra fetch since the backend organically deep-populates all assigned doctors
       } else {
         setPatientInfo({ notRegistered: true });
       }
-    } catch (error) { console.error("Error fetching patient data:", error); }
+    } catch (error) { console.error(error); }
   }
   
   const fetchAccessCodes = async () => {
@@ -224,9 +222,7 @@ const Dashboard = () => {
             const data = await response.json();
             setAccessCodes(data.data || []);
         }
-    } catch (error) {
-        console.error("Error fetching access codes:", error);
-    }
+    } catch (error) { console.error(error); }
   }
 
   const refresh = () => {
@@ -236,155 +232,189 @@ const Dashboard = () => {
     }
   }
 
-  const calculateAge = (dob) => {
-    setAge(moment().diff(moment(dob), 'years'));
-  }
-
-  useEffect(() => {
-    if (status === "authenticated" && Pemail && hospCode) {
-      getPatientByGmail();
-      fetchAccessCodes();
-    }
-  }, [status, Pemail, hospCode]);
-
-  useEffect(() => {
-    if (patientInfo.dob) calculateAge(patientInfo.dob);
-  }, [patientInfo.dob]);
+  useEffect(() => { refresh(); }, [status, Pemail, hospCode]);
+  useEffect(() => { if (patientInfo.dob) setAge(moment().diff(moment(patientInfo.dob), 'years')); }, [patientInfo.dob]);
 
   if (status === "loading" || hospCodeLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
+    return <Loader variant="fullpage" message="Loading Dashboard…" submessage="Fetching your patient records securely." />;
   }
 
   if (status === "unauthenticated") {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <button 
-          onClick={() => signIn()} 
-          className="px-6 py-3 bg-[#019863] text-white rounded-lg hover:bg-[#017a4f] transition-colors"
-        >
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA]">
+        <button onClick={() => signIn()} className="px-6 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-sm font-semibold">
           Sign In
         </button>
       </div>
     );
   }
 
-  if (!hospCode) {
-    return null; // Will redirect via useEffect
-  }
+  if (!hospCode) return null;
   
   const latestPrescriptionPdf = patientInfo.prescriptionPDF?.length > 0 ? patientInfo.prescriptionPDF.at(-1) : null;
-  // --- MODIFICATION: Added bookFollowUp to handlers ---
   const actionHandlers = { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate, bookFollowUp };
 
   return (
-    <div className="min-h-screen bg-gray-50 font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-4 space-y-6">
-            <div className="bg-white rounded-xl p-6 shadow-sm text-center">
-              {patientInfo.profilePicture ? (
-                <>
-                  <Image src={patientInfo.profilePicture} alt={patientInfo.name} width={128} height={128} className="rounded-full object-cover mx-auto"/>
-                  <h2 className="mt-4 text-xl font-bold text-gray-900">{patientInfo.name}</h2>
-                  <p className="text-sm text-gray-600">Age: {age} &bull; Gender: {patientInfo.gender}</p>
-                </>
-              ) : <div className="text-gray-500">Loading profile...</div>}
-            </div>
-            <div className="bg-white rounded-xl p-6 shadow-sm">
-                <h3 className="text-lg font-bold mb-4">Patient Details</h3>
-                <div className="space-y-2 text-sm text-gray-700 break-words">
-                  <p><strong>Email:</strong> {patientInfo.email}</p>
-                  <p><strong>Phone:</strong> {patientInfo.phone}</p>
-                  <p><strong>Address:</strong> {`${patientInfo.localaddress || ''}, ${patientInfo.city || ''}, ${patientInfo.state || ''}`}</p>
-                  <p><strong>Allergy:</strong> {patientInfo.allergy || 'None'}</p>
-                  <p><strong>Assigned Doctors:</strong> {
-                      patientInfo.doctors && patientInfo.doctors.length > 0 
-                        ? patientInfo.doctors.map(d => `Dr. ${d.name}`).join(' | ') 
-                        : 'N/A'
-                  }</p>
-                   {patientInfo.patientDates?.length > 0 && (
-                     <div>
-                        <strong>Preferred Reschedule Dates:</strong>
-                        <ul className="list-disc list-inside ml-2">
-                         {patientInfo.patientDates.map((date, index) => <li key={index}>{moment(date).format('DD MMM YYYY')}</li>)}
-                        </ul>
-                     </div>
-                   )}
+    <div className="min-h-screen bg-white font-sans pb-24">
+
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 md:mt-10">
+        <div className="flex flex-col lg:flex-row gap-8">
+          
+          {/* LEFT SIDEBAR - PROFILE (30%) */}
+          <div className="lg:w-[32%] shrink-0">
+            <div className="sticky top-6 space-y-6">
+                
+                {/* Profile Card */}
+                <div className="bg-gray-50/40 border border-gray-100 p-6 sm:p-8 rounded-[2rem] flex flex-col items-center w-full">
+                    <div className="relative w-28 h-28 sm:w-32 sm:h-32 mb-4 group">
+                        <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-emerald-300">
+                            {patientInfo.profilePicture ? (
+                                <Image src={patientInfo.profilePicture} alt={patientInfo.name} fill className="object-cover" />
+                            ) : (
+                                <UserCircle className="w-12 h-12 text-emerald-400" strokeWidth={1} />
+                            )}
+                        </div>
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1 tracking-tight text-center">{patientInfo.name || 'Unknown Patient'}</h2>
+                    <p className="text-[11px] sm:text-[12px] font-bold text-emerald-600 uppercase tracking-widest">
+                        {patientInfo.gender || 'N/A'} • {age ? `${age} YRS` : 'N/A'}
+                    </p>
+                </div>
+                
+                {/* Details Card */}
+                <div className="bg-gray-50/40 border border-gray-100 p-6 sm:p-8 rounded-[2rem] w-full">
+                    <h3 className="text-sm font-bold text-gray-900 px-1 border-b border-gray-100 pb-3 mb-5">Contact & Details</h3>
+                    <ul className="space-y-6">
+                        <li className="flex gap-4 items-start">
+                            <Mail className="w-4 h-4 text-emerald-500 mt-1 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="text-[10px] sm:text-[11px] uppercase font-bold text-gray-400 tracking-wider">Email Address</p>
+                                <p className="text-sm text-gray-900 truncate font-medium">{patientInfo.email || 'N/A'}</p>
+                            </div>
+                        </li>
+                        <li className="flex gap-4 items-start">
+                            <Phone className="w-4 h-4 text-emerald-500 mt-1 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="text-[10px] sm:text-[11px] uppercase font-bold text-gray-400 tracking-wider">Phone</p>
+                                <p className="text-sm text-gray-900 font-medium">{patientInfo.phone || 'N/A'}</p>
+                            </div>
+                        </li>
+                        <li className="flex gap-4 items-start">
+                            <MapPin className="w-4 h-4 text-emerald-500 mt-1 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="text-[10px] sm:text-[11px] uppercase font-bold text-gray-400 tracking-wider">Home Address</p>
+                                <p className="text-sm text-gray-900 leading-relaxed font-medium">
+                                    {patientInfo.localaddress ? `${patientInfo.localaddress}, ${patientInfo.city}, ${patientInfo.state}` : 'N/A'}
+                                </p>
+                            </div>
+                        </li>
+                        <li className="flex gap-4 items-start">
+                            <Activity className="w-4 h-4 text-emerald-500 mt-1 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="text-[10px] sm:text-[11px] uppercase font-bold text-gray-400 tracking-wider">Allergies</p>
+                                <p className="text-sm text-emerald-700 font-bold">{patientInfo.allergy || 'None Reported'}</p>
+                            </div>
+                        </li>
+                    </ul>
+
+                    {patientInfo.doctors?.length > 0 && (
+                        <div className="mt-8 pt-6 border-t border-gray-100">
+                            <p className="text-[10px] sm:text-[11px] uppercase font-bold text-gray-400 tracking-wider mb-4">Assigned Doctors</p>
+                            <div className="flex flex-col gap-3">
+                                {patientInfo.doctors.map((d, i) => (
+                                    <div key={i} className="text-sm text-gray-900 font-bold bg-white px-4 py-2.5 rounded-xl border border-gray-100 shadow-sm">
+                                        Dr. {d.name}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
           </div>
           
-          <div className="lg:col-span-8 space-y-6">
+          {/* RIGHT MAIN PANEL (68%) */}
+          <div className="lg:flex-1 lg:min-w-0">
             {patientInfo.notRegistered ? (
-                 <div className="bg-white rounded-xl p-6 shadow-sm text-center">
-                   <h2 className="text-xl font-bold text-gray-800">Welcome!</h2>
-                   <p className="text-gray-600 mt-2">You are not yet registered as a patient. Please register to book an appointment.</p>
+                 <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
+                     <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
+                         <UserCircle className="w-8 h-8" />
+                     </div>
+                     <h2 className="text-xl font-bold text-gray-900 mb-2">Unregistered Account</h2>
+                     <p className="text-sm text-gray-500 max-w-xs leading-relaxed">You are not yet registered as a patient. Please complete registration to unlock the dashboard.</p>
                  </div>
             ) : (patientInfo.appointmentStatus === 'Approved' || patientInfo.appointmentStatus === 'ALLDONE') ? (
                  <>
+                     {/* Next Appointment Card */}
                      {patientInfo.appointmentStatus === 'Approved' && DRdates.date.length > 0 && (
-                         <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
-                             <h2 className="text-lg font-bold mb-4">Confirmed Appointment</h2>
-                             <div className="flex items-center gap-4 bg-green-50 p-4 rounded-lg">
-                                 <Calendar className="w-8 h-8 text-green-600 flex-shrink-0" />
-                                 <div>
-                                     <p className="font-bold text-gray-800">{moment(DRdates.date.at(-1)).format('dddd, MMMM Do YYYY')}</p>
-                                     <p className="text-gray-600">At {DRdates.time.at(-1)} with Dr. {patientInfo.doctors?.[0]?.name || '...'}</p>
+                         <div className="bg-gradient-to-br from-emerald-600 to-emerald-800 rounded-[2rem] p-6 sm:p-8 text-white mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 shadow-md">
+                             <div>
+                                 <div className="inline-block border border-emerald-400/30 bg-emerald-700/30 text-emerald-100 font-semibold text-[10px] px-2.5 py-0.5 rounded-full tracking-widest uppercase mb-3 flex items-center gap-2 w-max">
+                                     <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></span> Next Appointment
                                  </div>
+                                 <p className="font-extrabold text-2xl sm:text-3xl tracking-tight filter drop-shadow-sm">{moment(DRdates.date.at(-1)).format('MMMM Do, YYYY')}</p>
+                             </div>
+                             <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 shrink-0 w-full sm:w-auto">
+                                <p className="text-[10px] text-emerald-100 uppercase tracking-wider mb-1 font-bold">Time & Provider</p>
+                                <p className="text-sm font-semibold flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-emerald-300" /> {DRdates.time.at(-1)} 
+                                    <span className="text-emerald-300 opacity-50">•</span> 
+                                    Dr. {patientInfo.doctors?.[0]?.name || '...'}
+                                </p>
                              </div>
                          </div>
                      )}
+                     
                      <AppointmentStatus status={patientInfo.appointmentStatus} />
                      <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
-                     <GenerateReport 
-                         patientInfo={patientInfo} 
-                         isProcessing={false}
-                     />
+                     
+                     <div className="mb-6">
+                        <GenerateReport patientInfo={patientInfo} isProcessing={false} />
+                     </div>
                  </>
             ) : (
-                <div className="bg-white rounded-xl p-6 shadow-sm text-center">
-                    <FileClock className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                    <h2 className="text-xl font-bold text-gray-800">Waiting For Approval</h2>
-                    <p className="text-gray-600 mt-2">
-                        Your current appointment status is: {patientInfo.appointmentStatus}. 
-                        More options will become available once your appointment is approved.
-                    </p>
-                </div>
+                 <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
+                     <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
+                         <Clock className="w-8 h-8" />
+                     </div>
+                     <h2 className="text-xl font-bold text-gray-900 mb-2">Pending Approval</h2>
+                     <p className="text-sm text-gray-500 max-w-xs leading-relaxed">
+                         Your request is currently being reviewed by the clinic. Once approved, your detailed hub will become active here.
+                     </p>
+                 </div>
             )}
 
             {DRdates.prescription?.length > 0 && (patientInfo.appointmentStatus === 'Approved' || patientInfo.appointmentStatus === 'ALLDONE') && (
-              <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm">
-                <h2 className="text-lg font-bold mb-4 text-gray-900">All Prescriptions</h2>
+              <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] mb-6">
+                <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-4">Medical Prescriptions</h3>
                 <div className="space-y-6">
                   {DRdates.prescription.map((table, tableIndex) => (
-                    <div key={tableIndex} className="border-t pt-4">
-                      <h3 className="text-md font-bold mb-3 text-gray-800">Prescription Set {DRdates.prescription.length - tableIndex}</h3>
-                      <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                          <thead className="bg-gray-50">
-                            <tr>
-                              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Medicine</th>
-                              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Dose</th>
-                              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Frequency</th>
-                            </tr>
-                          </thead>
-                          <tbody className="bg-white divide-y divide-gray-200">
-                            {Array.isArray(table) && table.map((item, itemIndex) => (
-                              <tr key={itemIndex}>
-                                <td className="px-4 py-3 text-sm text-gray-900">{item.medicine}</td>
-                                <td className="px-4 py-3 text-sm text-gray-500">{item.dose}</td>
-                                <td className="px-4 py-3 text-sm text-gray-500">{item.frequency}</td>
+                    <div key={tableIndex}>
+                      <h4 className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider mb-2 px-1">
+                        Prescription Set {DRdates.prescription.length - tableIndex}
+                      </h4>
+                      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm">
+                        <div className="overflow-x-auto scrollbar-none rounded-2xl w-full">
+                          <table className="min-w-full text-left whitespace-nowrap">
+                            <thead className="bg-emerald-50/50 border-b border-gray-100">
+                              <tr>
+                                <th className="px-5 py-3.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Medicine</th>
+                                <th className="px-5 py-3.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Dose</th>
+                                <th className="px-5 py-3.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Frequency</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {Array.isArray(table) && table.map((item, itemIndex) => (
+                                <tr key={itemIndex} className="hover:bg-gray-50/50 transition-colors">
+                                  <td className="px-5 py-4 text-sm font-semibold text-gray-900">{item.medicine}</td>
+                                  <td className="px-5 py-4 text-sm text-gray-600">{item.dose}</td>
+                                  <td className="px-5 py-4 text-sm text-gray-600">{item.frequency}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -393,30 +423,39 @@ const Dashboard = () => {
             )}
 
             {!patientInfo.notRegistered && accessCodes.length > 0 && (
-                <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-indigo-50 mt-6">
-                    <h2 className="text-lg font-bold mb-4 text-gray-900 flex items-center gap-2">
-                        <span className="w-2 h-6 bg-indigo-500 rounded-full"></span> Secure Access Codes
-                    </h2>
-                    <p className="text-sm text-gray-500 mb-6">
-                        Provide these codes to other doctors or hospitals so they can securely access your unified medical profile.
+                <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem]">
+                    <div className="px-1 border-b border-gray-100 pb-2 md:pb-4 mb-4 flex items-center gap-2">
+                        <Lock className="w-5 h-5 text-gray-400" />
+                        <h3 className="text-sm md:text-base font-bold text-gray-900">Share Access Codes</h3>
+                    </div>
+                    <p className="text-sm text-gray-500 mb-6 leading-relaxed">
+                        These secure codes grant temporary read access to your medical history across networked clinics.
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {accessCodes.map((codeItem) => (
-                            <div key={codeItem._id} className="border border-gray-100 rounded-xl p-5 bg-gradient-to-br from-indigo-50 to-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] relative overflow-hidden group">
-                                <div className="absolute top-0 right-0 p-3 opacity-20 group-hover:opacity-100 transition-opacity">
+                            <div key={codeItem._id} className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:border-emerald-200 transition-colors">
+                                <div className="flex items-center justify-between mb-4">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pin</span>
                                     {codeItem.status === 'pending' ? (
-                                        <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" title="Pending"></div>
+                                        <span className="text-[10px] font-bold text-amber-600 uppercase flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-lg">
+                                            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span> Pending
+                                        </span>
                                     ) : (
-                                        <div className="w-2 h-2 rounded-full bg-emerald-400" title="Accepted/Finalized"></div>
+                                        <span className="text-[10px] font-bold text-emerald-600 uppercase flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                                            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span> Active
+                                        </span>
                                     )}
                                 </div>
-                                <p className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Passcode</p>
-                                <p className="text-2xl font-mono text-gray-900 font-extrabold tracking-widest mb-3">{codeItem.invitationCode}</p>
-                                <div className="space-y-1">
-                                    <p className="text-xs text-gray-500"><strong>Target Hub:</strong> <span className="text-gray-700">{codeItem.toHospCode}</span></p>
-                                    <p className="text-xs text-gray-500"><strong>Target Provider:</strong> <span className="text-gray-700">{codeItem.toDoctorEmail.split('@')[0]}</span></p>
-                                    <p className="text-[10px] text-gray-400 mt-2 font-medium bg-white w-max px-2 py-0.5 rounded border border-gray-100 border-dashed">
-                                        State: {codeItem.status.toUpperCase()}
+                                
+                                <p className="text-3xl font-mono tracking-widest text-emerald-900 font-extrabold mb-4">{codeItem.invitationCode}</p>
+                                
+                                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+                                    <p className="text-xs text-gray-500 flex justify-between items-center">
+                                        Target Hub <span className="font-semibold text-gray-900">{codeItem.toHospCode}</span>
+                                    </p>
+                                    <p className="text-xs text-gray-500 flex justify-between items-center">
+                                        Physician <span className="font-semibold text-gray-900">{codeItem.toDoctorEmail.split('@')[0]}</span>
                                     </p>
                                 </div>
                             </div>

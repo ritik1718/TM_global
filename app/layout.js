@@ -18,7 +18,7 @@ export default function RootLayout({ children }) {
       <body className={inter.className}>
         <SessionWrapper>
         <Navbar/>
-      <div className="min-h-[89vh] bg-white bg-cover overflow-auto bg-center  ">
+      <div className="min-h-[89vh] bg-white">
       {children} 
       </div>
         <Footer/>

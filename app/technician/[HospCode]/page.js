@@ -3,288 +3,316 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Stethoscope,
-  CalendarDays,
-  Phone,
-  User,
-  Search,
-  Loader2,
-  AlertCircle,
-  Users,
+    Stethoscope,
+    CalendarDays,
+    Phone,
+    User,
+    Search,
+    AlertCircle,
+    Users,
 } from "lucide-react";
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import Loader from '@/components/Loader';
 
 /**
  * A badge to show the patient's appointment status with appropriate colors.
  */
 const StatusBadge = ({ status }) => {
-  let dotClass = "bg-gray-400";
-  let textClass = "text-gray-700";
-  let bgClass = "bg-gray-100";
+    let dotClass = "bg-gray-400";
+    let textClass = "text-gray-600";
+    let bgClass = "bg-gray-100";
+    let borderClass = "border-gray-200";
 
-  if (status === "Approved") {
-    dotClass = "bg-green-500";
-    textClass = "text-green-800";
-    bgClass = "bg-green-100";
-  } else if (status === "Not Approved") {
-    dotClass = "bg-red-500";
-    textClass = "text-red-800";
-    bgClass = "bg-red-100";
-  } else if (status === "Pending") {
-    dotClass = "bg-yellow-500";
-    textClass = "text-yellow-800";
-    bgClass = "bg-yellow-100";
-  }
+    if (status === "Approved") {
+        dotClass = "bg-emerald-500";
+        textClass = "text-emerald-700";
+        bgClass = "bg-emerald-50";
+        borderClass = "border-emerald-200";
+    } else if (status === "Not Approved") {
+        dotClass = "bg-red-500";
+        textClass = "text-red-700";
+        bgClass = "bg-red-50";
+        borderClass = "border-red-200";
+    } else if (status === "Pending") {
+        dotClass = "bg-amber-500";
+        textClass = "text-amber-700";
+        bgClass = "bg-amber-50";
+        borderClass = "border-amber-200";
+    }
 
-  return (
-    <div
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${bgClass} ${textClass}`}
-    >
-      <span className={`w-2 h-2 mr-1.5 rounded-full ${dotClass}`}></span>
-      {status || "N/A"}
-    </div>
-  );
+    return (
+        <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${bgClass} ${textClass} ${borderClass}`}>
+            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dotClass}`} />
+            {status || "N/A"}
+        </div>
+    );
 };
 
 /**
  * Displays the patient's avatar, falling back to a default icon.
  */
 const PatientAvatar = ({ patient }) => {
-  const [imgError, setImgError] = useState(false);
+    const [imgError, setImgError] = useState(false);
 
-  useEffect(() => {
-    setImgError(false); // Reset error state if patient prop changes
-  }, [patient.profilePicture]);
+    useEffect(() => {
+        setImgError(false);
+    }, [patient.profilePicture]);
 
-  if (patient.profilePicture && !imgError) {
+    if (patient.profilePicture && !imgError) {
+        return (
+            <img
+                src={patient.profilePicture}
+                alt={patient.name || "Patient"}
+                className="flex-shrink-0 w-11 h-11 rounded-full object-cover border-2 border-emerald-100 shadow-sm"
+                onError={() => setImgError(true)}
+            />
+        );
+    }
+
     return (
-      <img
-        src={patient.profilePicture}
-        alt={patient.name || "Patient"}
-        className="flex-shrink-0 w-10 h-10 rounded-full object-cover"
-        onError={() => setImgError(true)}
-      />
+        <div className="flex-shrink-0 w-11 h-11 bg-emerald-50 text-[#019863] rounded-full flex items-center justify-center border-2 border-emerald-100 shadow-sm">
+            <User className="w-5 h-5" />
+        </div>
     );
-  }
-
-  // Fallback to the default user icon
-  return (
-    <div className="flex-shrink-0 w-10 h-10 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
-      <User className="w-5 h-5" />
-    </div>
-  );
 };
 
 /**
- * A list item component to display essential patient info in a row.
+ * A card component to display essential patient info.
  */
 const PatientListItem = ({ patient }) => {
-  // Helper to safely get the first date/time or "N/A"
-  const getFirstAppointment = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr[0] : "N/A");
-  
-  const appointmentDate = getFirstAppointment(patient.Pdate);
-  const appointmentTime = getFirstAppointment(patient.Ptime);
-  const appointment = appointmentDate === "N/A" ? "No upcoming appointment" : `${appointmentDate} at ${appointmentTime}`;
+    const getFirst = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr[0] : null);
 
-  // Get email for the link, ensure it's a string
-  const email = patient.email || "";
+    const rawDate = getFirst(patient.Pdate);
+    const appointmentTime = getFirst(patient.Ptime);
 
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors duration-150">
-      {/* Left Side: Patient Info */}
-      <div className="flex items-center gap-3 mb-3 sm:mb-0">
-        <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
-          <PatientAvatar patient={patient} />
-        </Link>
-        <div>
-          <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
-            <h2 className="font-semibold text-gray-900 hover:underline hover:text-emerald-700 transition-colors">
-              {patient.name || "Unnamed Patient"}
-            </h2>
-          </Link>
-          <p className="text-sm text-gray-500 flex items-center">
-            <Stethoscope className="w-3.5 h-3.5 mr-1.5 flex-shrink-0" />
-            {patient.patientDR || "No doctor assigned"}
-          </p>
-        </div>
-      </div>
+    const formatDate = (dateStr) => {
+        if (!dateStr) return null;
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    };
 
-      {/* Right Side: Contact & Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:gap-6 space-y-2 sm:space-y-0">
-        <div className="flex items-center text-sm text-gray-600">
-          <Phone className="w-4 h-4 mr-2 flex-shrink-0 text-gray-400" />
-          {patient.phone || "N/A"}
+    const formattedDate = formatDate(rawDate);
+    const appointment = formattedDate
+        ? `${formattedDate}${appointmentTime ? ` at ${appointmentTime}` : ''}`
+        : null;
+
+    const email = patient.email || "";
+
+    return (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md hover:border-[#019863]/30 transition-all duration-200 gap-3">
+            {/* Left Side: Patient Info */}
+            <div className="flex items-center gap-3">
+                <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
+                    <PatientAvatar patient={patient} />
+                </Link>
+                <div className="min-w-0">
+                    <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
+                        <h2 className="font-bold text-gray-900 hover:text-[#019863] transition-colors text-sm md:text-base truncate">
+                            {patient.name || "Unnamed Patient"}
+                        </h2>
+                    </Link>
+                    {patient.patientDR && (
+                        <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
+                            <Stethoscope className="w-3 h-3 flex-shrink-0 text-[#019863]" />
+                            <span className="truncate">{patient.patientDR}</span>
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* Right Side: Contact & Status */}
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pl-14 sm:pl-0">
+                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                    <Phone className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" />
+                    <span>{patient.phone || "N/A"}</span>
+                </div>
+                {appointment && (
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                        <CalendarDays className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" />
+                        <span>{appointment}</span>
+                    </div>
+                )}
+                <StatusBadge status={patient.appointmentStatus} />
+            </div>
         </div>
-        <div className="flex items-center text-sm text-gray-600">
-          <CalendarDays className="w-4 h-4 mr-2 flex-shrink-0 text-gray-400" />
-          {appointment}
-        </div>
-        <StatusBadge status={patient.appointmentStatus} />
-      </div>
-    </div>
-  );
+    );
 };
 
 /**
  * Main page component for the Technician Dashboard.
  */
 export default function TechnicianPage() {
-  const { hospCode, isLoading: hospCodeLoading } = useHospCode();
-  const router = useRouter();
-  const [patients, setPatients] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
+    const { hospCode, isLoading: hospCodeLoading } = useHospCode();
+    const { data: session, status: sessionStatus } = useSession();
+    const router = useRouter();
 
-  // Hospital selection check
-  useEffect(() => {
-    if (hospCodeLoading) return;
-    if (!hospCode) {
-      router.push('/hospitals');
-    }
-  }, [hospCode, hospCodeLoading, router]);
+    const [patients, setPatients] = useState([]);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [error, setError] = useState(null);
+    const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!hospCode) {
-      setLoading(false);
-      return;
+    // Hospital selection check
+    useEffect(() => {
+        if (hospCodeLoading) return;
+        if (!hospCode) {
+            router.push('/hospitals');
+        }
+    }, [hospCode, hospCodeLoading, router]);
+
+    // Fetch patients
+    useEffect(() => {
+        if (!hospCode) {
+            setLoading(false);
+            return;
+        }
+
+        const fetchPatients = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+                const response = await fetch(`/api/all-patients/${hospCode}`, { cache: "no-store" });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                let result;
+                try {
+                    result = await response.json();
+                } catch {
+                    throw new Error("Invalid JSON response from server");
+                }
+
+                if (Array.isArray(result.data)) {
+                    setPatients(result.data);
+                } else {
+                    setError("Unexpected data structure received from API.");
+                }
+            } catch (err) {
+                console.error(err);
+                setError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchPatients();
+    }, [hospCode]);
+
+    // Filter patients based on search term
+    const filteredPatients = patients.filter(
+        (patient) =>
+            patient.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            patient.patientDR?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            patient.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    // --- Render: hospCode loading ---
+    if (hospCodeLoading || sessionStatus === 'loading') {
+        return <Loader variant="fullpage" message="Loading Dashboard..." submessage="Fetching your hospital data securely." />;
     }
-    
-    const fetchPatients = async () => {
-      try {
-        setLoading(true);
-        setError(null); // Clear previous errors
-        const response = await fetch(
-          `/api/all-patients/${hospCode}`,
-          { cache: "no-store" }
+
+    // Helper to render content based on state
+    const renderContent = () => {
+        if (loading) {
+            return <Loader variant="section" message="Loading patients..." submessage="Fetching the patient list for this hospital." />;
+        }
+
+        if (error) {
+            return (
+                <div className="flex flex-col items-center justify-center py-16 text-center bg-red-50 border border-red-100 rounded-2xl">
+                    <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                        <AlertCircle className="w-7 h-7 text-red-500" />
+                    </div>
+                    <p className="font-bold text-red-700 text-base">{error}</p>
+                    <p className="text-sm text-gray-500 mt-1">Please try refreshing the page.</p>
+                </div>
+            );
+        }
+
+        if (filteredPatients.length > 0) {
+            return (
+                <div className="space-y-3">
+                    {filteredPatients.map((patient, index) => (
+                        <PatientListItem key={patient._id || index} patient={patient} />
+                    ))}
+                </div>
+            );
+        }
+
+        // No patients found
+        return (
+            <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
+                    <Users className="w-8 h-8 text-emerald-400" />
+                </div>
+                <p className="text-base font-bold text-gray-700">No Patients Found</p>
+                <p className="text-sm text-gray-400 mt-1 max-w-xs">
+                    {searchTerm
+                        ? "No patients match your search query. Try a different term."
+                        : "There are no patients listed for this hospital yet."}
+                </p>
+            </div>
         );
-
-        if (!response.ok) {
-          throw new Error(`Server error: ${response.status}`);
-        }
-
-        let result;
-        try {
-          result = await response.json();
-        } catch {
-          throw new Error("Invalid JSON response from server");
-        }
-
-        if (Array.isArray(result.data)) {
-          setPatients(result.data);
-        } else {
-          setError("Unexpected data structure received from API.");
-        }
-      } catch (err) {
-        console.error(err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
     };
 
-    fetchPatients();
-  }, [hospCode]);
-
-  // Filter patients based on search term (name, email, or doctor ID)
-  const filteredPatients = patients.filter(
-    (patient) =>
-      patient.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.patientDR?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      patient.email?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  // Helper function to render content based on state
-  const renderContent = () => {
-    if (loading || hospCodeLoading) {
-      return (
-        <div className="flex justify-center items-center py-20">
-          <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
-          <p className="ml-3 text-gray-600">Loading patients...</p>
-        </div>
-      );
-    }
-
-    if (!hospCode) {
-      return (
-        <div className="flex flex-col items-center justify-center py-20 bg-yellow-50 border border-yellow-200 rounded-lg">
-          <AlertCircle className="w-10 h-10 text-yellow-500" />
-          <p className="mt-3 font-semibold text-yellow-700">No Hospital Selected</p>
-          <p className="text-sm text-gray-600 mt-1">Please select a hospital to view patients.</p>
-        </div>
-      );
-    }
-
-    if (error) {
-      return (
-        <div className="flex flex-col items-center justify-center py-20 bg-red-50 border border-red-200 rounded-lg">
-          <AlertCircle className="w-10 h-10 text-red-500" />
-          <p className="mt-3 font-semibold text-red-700">{error}</p>
-          <p className="text-sm text-gray-600 mt-1">Please try refreshing the page.</p>
-        </div>
-      );
-    }
-
-    if (filteredPatients.length > 0) {
-      return (
-        <div className="space-y-3">
-          {filteredPatients.map((patient, index) => (
-            <PatientListItem key={patient._id || index} patient={patient} />
-          ))}
-        </div>
-      );
-    }
-
-    // No patients found (either from search or initially)
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-gray-200 rounded-lg">
-        <Users className="w-12 h-12 text-gray-400" />
-        <p className="mt-3 text-lg font-semibold text-gray-700">
-          No Patients Found
-        </p>
-        <p className="text-gray-500 text-sm">
-          {searchTerm
-            ? "No patients match your search query."
-            : "There are no patients listed for this hospital yet."}
-        </p>
-      </div>
+        <div className="min-h-screen bg-gray-50 font-sans">
+            <div className="bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+                <div className="max-w-5xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
+
+                    {/* --- Header --- */}
+                    <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Technician Dashboard</h1>
+                        <p className="text-sm text-gray-500 mt-1">
+                            View and manage all patients for{" "}
+                            {hospCode && (
+                                <span className="font-semibold text-[#019863] font-mono">{hospCode}</span>
+                            )}
+                        </p>
+                    </div>
+
+                    {/* --- Stats Bar --- */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                        <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+                            <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wide mb-1">Total Patients</p>
+                            <p className="text-2xl font-extrabold text-gray-900">{patients.length}</p>
+                        </div>
+                        <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4">
+                            <p className="text-xs font-semibold text-amber-600 uppercase tracking-wide mb-1">Pending</p>
+                            <p className="text-2xl font-extrabold text-gray-900">
+                                {patients.filter(p => p.appointmentStatus === 'Pending').length}
+                            </p>
+                        </div>
+                        <div className="col-span-2 sm:col-span-1 bg-blue-50 border border-blue-100 rounded-2xl p-4">
+                            <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide mb-1">Search Results</p>
+                            <p className="text-2xl font-extrabold text-gray-900">{filteredPatients.length}</p>
+                        </div>
+                    </div>
+
+                    {/* --- Search Bar --- */}
+                    <div className="relative mb-6">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Search by patient name, email, or doctor..."
+                            className="w-full py-3.5 pl-11 pr-4 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all placeholder-gray-400"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+
+                    {/* --- Content Area --- */}
+                    <div>
+                        {renderContent()}
+                    </div>
+                </div>
+            </div>
+        </div>
     );
-  };
-
-  return (
-    <div className="min-h-screen bg-green-50 p-4 sm:p-8">
-      <div className="max-w-5xl mx-auto bg-white rounded-2xl shadow-lg p-6 sm:p-8">
-        <header className="mb-6">
-          <h1 className="text-3xl font-bold text-emerald-700">
-            Technician Dashboard
-          </h1>
-          {hospCode && (
-            <p className="text-sm text-gray-600 mt-2">
-              Hospital Code: <span className="font-mono font-semibold text-emerald-600">{hospCode}</span>
-            </p>
-          )}
-        </header>
-
-        {/* Search Bar */}
-        <div className="relative mb-6">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-gray-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search by patient name, email, or doctor's ID..."
-            className="w-full p-3 pl-10 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-
-        {/* Content Area */}
-        <div>
-          {renderContent()}
-        </div>
-      </div>
-    </div>
-  );
 }

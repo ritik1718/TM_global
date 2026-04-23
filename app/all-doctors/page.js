@@ -4,198 +4,291 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
-import { Search, Phone, Briefcase, Loader2, AlertCircle, Stethoscope } from 'lucide-react';
+import { Search, Briefcase, Stethoscope, Clock, Calendar } from 'lucide-react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
-// --- Doctor Card Component ---
+// ── Doctor Card — mobile-app style with expandable accordion ────────────────
 const DoctorCard = ({ doctor }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+
     if (!doctor) return null;
     return (
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden transform hover:-translate-y-2 transition-transform duration-300 ease-in-out group border border-gray-100 flex flex-col h-full">
-            <div className="p-6 bg-green-50/50 text-center">
-                <div className="relative h-32 w-32 rounded-full overflow-hidden border-4 border-white shadow-md mx-auto mb-4">
-                    <Image 
-                        src={doctor.profilePicture || 'https://placehold.co/128x128/EBF5F3/1C160C?text=Dr'} 
-                        alt={`Photo of ${doctor.name}`} 
-                        layout="fill" 
-                        objectFit="cover"
+        <div 
+            className={`group bg-white rounded-2xl border ${isExpanded ? 'border-emerald-300 shadow-md' : 'border-gray-100 hover:border-emerald-200 hover:shadow-sm'} transition-all duration-300 overflow-hidden cursor-pointer`}
+            onClick={() => setIsExpanded(!isExpanded)}
+        >
+            <div className="flex items-start gap-4 p-4 active:bg-gray-50/50">
+                {/* Avatar */}
+                <div className="relative h-16 w-16 rounded-2xl overflow-hidden border-2 border-emerald-100 shrink-0">
+                    <Image
+                        src={doctor.profilePicture || 'https://placehold.co/64x64/ECFDF5/059669?text=Dr'}
+                        alt={`Dr. ${doctor.name}`}
+                        fill
+                        sizes="64px"
+                        className="object-cover"
                         unoptimized
                     />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900">{doctor.name}</h3>
-                <p className="text-green-700 font-semibold">{doctor.specialization}</p>
-                <p className="text-sm text-gray-500 mt-1">{doctor.qualification}</p>
-            </div>
-            <div className="p-6 flex-grow flex flex-col">
-                <div className="space-y-4 flex-grow">
-                    <div className="flex items-center text-gray-700">
-                        <Briefcase className="h-5 w-5 text-green-600 mr-3 flex-shrink-0" />
-                        <span>{doctor.experience} years of experience</span>
-                    </div>
-                    <div className="flex items-center text-gray-700">
-                        <Stethoscope className="h-5 w-5 text-green-600 mr-3 flex-shrink-0" />
-                        <span>{doctor.specialization} Specialist</span>
-                    </div>
-                    <div className="flex items-center text-gray-700">
-                        <Phone className="h-5 w-5 text-green-600 mr-3 flex-shrink-0" />
-                        <span>{doctor.phone}</span>
+
+                {/* Info summary */}
+                <div className="flex-1 min-w-0">
+                    <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-widest mb-0.5">
+                        {doctor.specialization}
+                    </p>
+                    <h3 className="text-base font-bold text-gray-900 leading-tight truncate">
+                        {doctor.name}
+                    </h3>
+                    <p className="text-xs text-gray-500 truncate mt-0.5">{doctor.qualification}</p>
+
+                    <div className="flex items-center gap-1.5 mt-2 overflow-hidden">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+                            <Briefcase className="w-3 h-3 text-emerald-500 shrink-0" />
+                            {doctor.experience} yrs
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap truncate">
+                            <Stethoscope className="w-3 h-3 text-emerald-500 shrink-0" />
+                            <span className="truncate">
+                                {doctor.availability?.days?.length > 0
+                                    ? doctor.availability.days[0] + (doctor.availability.days.length > 1 ? '…' : '')
+                                    : 'Available'}
+                            </span>
+                        </span>
                     </div>
                 </div>
-                <Link href={'/Register'}>
-                    <button className="mt-6 w-full py-3 px-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-colors duration-300">
-                        Book Appointment
-                    </button>
-                </Link>
+
+                {/* Action / Arrow */}
+                <div className="shrink-0 flex flex-col items-end gap-3 self-center">
+                    <div className="w-6 h-6 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 group-hover:text-emerald-500 group-hover:bg-emerald-50 transition-colors">
+                        <svg className={`w-4 h-4 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            {/* Expanded Details */}
+            <div className={`transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-96 opacity-100 border-t border-emerald-50' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+                <div className="p-4 bg-gray-50/50 space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-white p-3 rounded-xl border border-gray-100">
+                            <p className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider mb-1">Phone</p>
+                            <p className="text-xs text-gray-800 font-medium truncate">{doctor.phone || 'N/A'}</p>
+                        </div>
+                        <div className="bg-white p-3 rounded-xl border border-gray-100">
+                            <p className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider mb-1">Email</p>
+                            <p className="text-xs text-gray-800 font-medium truncate">{doctor.email || 'N/A'}</p>
+                        </div>
+                    </div>
+                    
+                    <div className="bg-white p-3 rounded-xl border border-gray-100">
+                        <p className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                            <Calendar className="w-3 h-3" /> Schedule
+                        </p>
+                        <p className="text-xs text-gray-700 font-medium mb-1">{doctor.availability?.days?.join(', ') || 'Contact for days'}</p>
+                        <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                           <Clock className="w-3 h-3 text-gray-400" />
+                           {doctor.availability?.timeSlots?.join(' | ') || 'Contact for timings'}
+                        </p>
+                    </div>
+
+                    <div className="pt-2">
+                        <Link href={`/Register?doctorId=${doctor._id}`} className="block w-full text-center bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5 rounded-xl transition-all active:scale-[0.98] shadow-sm">
+                            Book Appointment Now
+                        </Link>
+                    </div>
+                </div>
             </div>
         </div>
     );
 };
 
-// --- Main Page Component ---
+// ── Main Page ────────────────────────────────────────────────────────────────
 export default function AllDoctorsPage() {
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
-    
-    // State for doctors and UI
+
     const [doctors, setDoctors] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [specializationFilter, setSpecializationFilter] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // Check hospital selection
     useEffect(() => {
         if (hospCodeLoading) return;
-        if (!hospCode) {
-            router.push('/hospitals');
-        }
+        if (!hospCode) router.push('/hospitals');
     }, [hospCode, hospCodeLoading, router]);
 
-    // Effect to fetch doctor data
     useEffect(() => {
-        if (!hospCode) return; // Don't fetch if no hospCode
-        
+        if (!hospCode) return;
         const fetchData = async () => {
             try {
                 setLoading(true);
-                const doctorsApiUrl = `/api/get-doctors/${hospCode}`;
-                
-                const doctorsResponse = await axios.get(doctorsApiUrl);
-
-                if (Array.isArray(doctorsResponse.data)) {
-                    setDoctors(doctorsResponse.data);
-                }
+                const res = await axios.get(`/api/get-doctors/${hospCode}`);
+                if (Array.isArray(res.data)) setDoctors(res.data);
                 setError(null);
             } catch (err) {
-                console.error("Failed to fetch doctors data:", err);
-                const message = err.response?.data?.message || err.message || "An unknown error occurred.";
-                setError(`We couldn't load the doctor list. Please try again later. (${message})`);
+                const msg = err.response?.data?.message || err.message || 'Unknown error';
+                setError(`Couldn't load doctors. (${msg})`);
             } finally {
                 setLoading(false);
             }
         };
-
         fetchData();
     }, [hospCode]);
 
-    // Derived state for filtering
-    const specializations = [...new Set(doctors.map(doctor => doctor.specialization))];
-
-    const filteredDoctors = doctors.filter(doctor => {
-        const searchInput = searchTerm.toLowerCase();
-        const matchesSearch = doctor.name.toLowerCase().includes(searchInput) ||
-                              doctor.qualification.toLowerCase().includes(searchInput);
-        const matchesSpecialization = specializationFilter === '' || doctor.specialization === specializationFilter;
-        return matchesSearch && matchesSpecialization;
+    // Derived
+    const specializations = [...new Set(doctors.map(d => d.specialization))];
+    const filteredDoctors = doctors.filter(d => {
+        const q = searchTerm.toLowerCase();
+        return (
+            (d.name.toLowerCase().includes(q) || d.qualification.toLowerCase().includes(q)) &&
+            (specializationFilter === '' || d.specialization === specializationFilter)
+        );
     });
 
-    // Loading state (including hospCode loading)
+    // ── States ───────────────────────────────────────────────────────────────
     if (loading || hospCodeLoading) {
-        return (
-            <div className="flex flex-col justify-center items-center min-h-screen bg-gray-50">
-                <Loader2 className="h-16 w-16 text-green-600 animate-spin mb-4" />
-                <p className="text-xl text-gray-700">Loading Our Medical Team...</p>
-            </div>
-        );
+        return <Loader variant="fullpage" message="Loading Medical Team…" submessage="Fetching our expert doctors for you." />;
     }
 
-    // No hospital selected
-    if (!hospCode) {
-        return null; // Will redirect via useEffect
-    }
+    if (!hospCode) return null;
 
     if (error) {
         return (
-            <div className="flex justify-center items-center min-h-screen bg-white px-4">
-                <div className="text-center p-8 bg-red-50 rounded-lg shadow-md max-w-lg">
-                    <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                    <h1 className="text-2xl font-bold text-red-600 mb-2">An Error Occurred</h1>
-                    <p className="text-gray-600">{error}</p>
+            <div className="flex min-h-[60vh] items-center justify-center px-4">
+                <div className="bg-white border border-red-100 rounded-2xl p-8 text-center max-w-sm shadow-sm">
+                    <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <h2 className="text-lg font-bold text-gray-900 mb-1">Couldn't load doctors</h2>
+                    <p className="text-gray-500 text-sm">{error}</p>
                 </div>
             </div>
         );
     }
 
+    // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <main className="bg-gray-50 min-h-screen">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16">
-                
-                {/* --- Header --- */}
-                <div className="text-center mb-12">
-                    <h1 className="text-4xl font-extrabold text-gray-900 sm:text-5xl tracking-tight">
-                        Meet Our Medical Team
-                    </h1>
-                    <p className="mt-4 max-w-2xl mx-auto text-xl text-gray-600">
-                        Expert specialists dedicated to your well-being.
-                    </p>
-                    <div className="mt-6 mx-auto w-24 h-1.5 bg-green-500 rounded"></div>
-                </div>
+        <main className="bg-white min-h-screen font-sans">
 
-                {/* --- Search and Filter Section --- */}
-                <div className="flex flex-col md:flex-row gap-4 mb-10 p-6 bg-white rounded-xl shadow-sm border max-w-4xl mx-auto">
-                    <div className="relative flex-1">
-                        <label htmlFor="search-doctor" className="sr-only">Search by name or qualification</label>
-                        <Search className="absolute inset-y-0 left-0 pl-4 h-full w-5 text-gray-400 pointer-events-none" />
-                        <input
-                            id="search-doctor"
-                            type="text"
-                            placeholder="Search by name or qualification..."
-                            className="pl-12 pr-4 py-3 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 text-lg"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                    <div className="w-full md:w-72">
-                        <label htmlFor="filter-specialization" className="sr-only">Filter by specialization</label>
-                        <select
-                            id="filter-specialization"
-                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 text-lg"
-                            value={specializationFilter}
-                            onChange={(e) => setSpecializationFilter(e.target.value)}
-                        >
-                            <option value="">All Specializations</option>
-                            {specializations.map((spec) => (
-                                <option key={spec} value={spec}>{spec}</option>
-                            ))}
-                        </select>
-                    </div>
+            {/* ── Page header ── */}
+            <div className="bg-emerald-50/40 border-b border-emerald-100 pb-5 pt-6 md:pt-8">
+                <div className="max-w-3xl mx-auto px-5 text-center">
+                    <p className="inline-block border border-emerald-200 bg-white/60 text-emerald-600 font-semibold text-[10px] px-2.5 py-0.5 rounded-full tracking-widest uppercase mb-2">
+                        Our Team
+                    </p>
+                    <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight tracking-tight mb-4">
+                        Medical Experts
+                    </h1>
+                    <p className="text-gray-500 text-sm md:text-base max-w-lg mx-auto leading-relaxed">
+                        {doctors.length > 0 ? `We have ${doctors.length} specialist${doctors.length !== 1 ? 's' : ''} available to provide top-quality healthcare for you.` : 'Expert specialists dedicated to your well-being'}
+                    </p>
                 </div>
-                
-                {/* --- Doctors Grid --- */}
+            </div>
+
+            {/* ── Sticky search + filter bar ── */}
+            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-4 py-3 shadow-sm">
+                <div className="max-w-3xl mx-auto flex flex-col gap-3">
+
+                    {/* Search input */}
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Search by name or qualification…"
+                            className="w-full pl-9 pr-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 focus:bg-white transition-colors"
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                        />
+                        {searchTerm && (
+                            <button
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                                </svg>
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Specialization pills — horizontal scroll on mobile */}
+                    {specializations.length > 0 && (
+                        <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none -mx-1 px-1">
+                            <button
+                                onClick={() => setSpecializationFilter('')}
+                                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border ${
+                                    specializationFilter === ''
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        : 'bg-white text-gray-600 border-gray-200 hover:border-emerald-300'
+                                }`}
+                            >
+                                All
+                            </button>
+                            {specializations.map(spec => (
+                                <button
+                                    key={spec}
+                                    onClick={() => setSpecializationFilter(spec === specializationFilter ? '' : spec)}
+                                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border whitespace-nowrap ${
+                                        specializationFilter === spec
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                            : 'bg-white text-gray-600 border-gray-200 hover:border-emerald-300'
+                                    }`}
+                                >
+                                    {spec}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* ── Doctors list ── */}
+            <div className="max-w-3xl mx-auto px-4 py-5">
+
+                {/* Result count */}
+                {(searchTerm || specializationFilter) && (
+                    <p className="text-xs text-gray-400 mb-4 font-medium">
+                        {filteredDoctors.length} result{filteredDoctors.length !== 1 ? 's' : ''} found
+                    </p>
+                )}
+
                 {filteredDoctors.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {filteredDoctors.map((doctor) => (
+                    <div className="flex flex-col gap-3">
+                        {filteredDoctors.map(doctor => (
                             <DoctorCard key={doctor._id} doctor={doctor} />
                         ))}
                     </div>
+                ) : doctors.length === 0 ? (
+                    /* No doctors at all */
+                    <div className="flex flex-col items-center justify-center py-20 text-center">
+                        <div className="w-16 h-16 bg-emerald-50 border border-emerald-100 rounded-full flex items-center justify-center mb-4">
+                            <Stethoscope className="w-7 h-7 text-emerald-400" />
+                        </div>
+                        <h3 className="text-base font-semibold text-gray-800 mb-1">No doctors yet</h3>
+                        <p className="text-sm text-gray-400">The hospital hasn't added their team yet. Check back soon.</p>
+                    </div>
                 ) : (
-                    <div className="text-center py-16">
-                        <h3 className="text-2xl font-semibold text-gray-700">No Doctors Found</h3>
-                        <p className="text-gray-500 mt-2">No doctors found matching your criteria. Please try a different search or filter.</p>
+                    /* Filter has no results */
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <div className="w-14 h-14 bg-gray-50 border border-gray-100 rounded-full flex items-center justify-center mb-3">
+                            <Search className="w-6 h-6 text-gray-300" />
+                        </div>
+                        <h3 className="text-base font-semibold text-gray-800 mb-1">No matches found</h3>
+                        <p className="text-sm text-gray-400">Try adjusting your search or filter.</p>
+                        <button
+                            onClick={() => { setSearchTerm(''); setSpecializationFilter(''); }}
+                            className="mt-4 text-sm font-semibold text-emerald-600 hover:text-emerald-700"
+                        >
+                            Clear filters
+                        </button>
                     </div>
                 )}
-
             </div>
+
         </main>
     );
 }

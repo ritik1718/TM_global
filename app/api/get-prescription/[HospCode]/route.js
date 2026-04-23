@@ -3,8 +3,9 @@ import { Prescription } from '@/models/Prescription';
 import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import HospitalData from '@/models/HospitalData';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function GET(req, context) {
+export const GET = withAuth(async (req, context) => {
   try {
     await connectdb();
 
@@ -45,4 +46,4 @@ export async function GET(req, context) {
       { status: 500 }
     );
   }
-}
+}, { allowedRoles: ['admin', 'doctor', 'patient'] });

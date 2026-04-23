@@ -3,25 +3,19 @@ import Invitation from '@/models/Invitation';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { withAuth } from '@/app/lib/authMiddleware';
 
-export async function GET(req) {
+export const GET = withAuth(async (req) => {
     try {
         // 1. Connect to Database
         await connectdb();
 
-        // 2. Get Session
+        // 2. Get Session handling is managed by withAuth but we might need it for user data
         const mockRes = {
             getHeader: (name) => undefined,
             setHeader: (name, value) => {},
         };
         const session = await getServerSession(req, mockRes, authOptions);
-
-        if (!session?.user?.email) {
-            return NextResponse.json(
-                { message: 'Unauthorized' },
-                { status: 401 }
-            );
-        }
 
         // 3. Fetch Pending Invitations
         const now = new Date();
@@ -50,4 +44,4 @@ export async function GET(req) {
             { status: 500 }
         );
     }
-}
+}, { allowedRoles: ['doctor', 'admin'] });

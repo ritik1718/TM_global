@@ -7,9 +7,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { useSession } from 'next-auth/react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Sidebar from '@/components/AdminSidebar';
+import Loader from '@/components/Loader';
 
 const DoctorForm = ({ params }) => {
-    const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm();
+    const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm();
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
     const { data: session, status } = useSession();
@@ -268,123 +270,155 @@ const DoctorForm = ({ params }) => {
     };
 
     if (status === 'loading' || loading || hospCodeLoading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p className="text-[#019863] font-semibold text-lg">Loading doctor details...</p>
-                </div>
-            </div>
-        );
+        return <Loader variant="fullpage" message="Loading..." submessage="Fetching doctor details securely." />;
     }
 
     if (!hospCode) {
         return null; // Will redirect via useEffect
     }
 
+    const inputClasses = "w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all placeholder-gray-400";
+
     return (
-        <div className="min-h-screen bg-white font-sans">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <div className="bg-white rounded-xl shadow-sm p-6">
-                    <h1 className="text-2xl font-bold mb-6">Edit Doctor</h1>
-                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
+            <Sidebar userRole={session?.user?.role} activePage="Manage Doctors" />
+            <div className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+                <div className="max-w-4xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
+                    <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Edit Doctor Profile</h1>
+                        <p className="text-sm text-gray-500 mt-1">Update details for Dr. {watch('name') || ''}</p>
+                    </div>
+
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
                         {/* --- Image Uploads Section --- */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center border-b pb-6">
-                            <div className="flex flex-col items-center">
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Profile Picture</label>
-                                <div className="relative w-32 h-32 mb-4">
-                                    {imagePreview ? (
-                                        <Image src={imagePreview} alt="Profile Preview" fill className="rounded-full object-cover" />
-                                    ) : (
-                                        <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center">
-                                            <Upload size={32} className="text-gray-400" />
-                                        </div>
-                                    )}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start pb-6">
+                            <div className="flex flex-col items-center p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
+                                <label className="text-sm font-bold text-gray-900 mb-4">Profile Picture</label>
+                                <div className="relative w-32 h-32 md:w-40 md:h-40 mb-4 group">
+                                    <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-[#019863]">
+                                        {imagePreview ? (
+                                            <Image src={imagePreview} alt="Profile Preview" fill className="object-cover" />
+                                        ) : (
+                                            <div className="text-center text-emerald-400">
+                                                <Upload size={32} />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
+                                    <label htmlFor="profilePicture" className="absolute bottom-2 right-2 bg-[#019863] text-white p-2.5 rounded-full cursor-pointer shadow-lg hover:bg-[#017a4f] transition-colors border-2 border-white">
+                                        <Upload size={16} />
+                                    </label>
                                 </div>
-                                <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
-                                <label htmlFor="profilePicture" className="cursor-pointer px-4 py-2 rounded-full bg-[#F4EFE6] text-gray-900 font-semibold hover:bg-[#E9DFCE] transition-colors">
-                                    Change Photo
-                                </label>
                             </div>
-                            <div className="flex flex-col items-center">
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Signature</label>
-                                <div className="relative w-40 h-28 mb-4 border border-dashed rounded-lg flex items-center justify-center bg-[#F4EFE6]">
-                                    {signaturePreview ? (
-                                        <Image src={signaturePreview} alt="Signature Preview" fill className="object-contain p-2" />
-                                    ) : (
-                                        <Upload size={32} className="text-gray-400" />
-                                    )}
+                            
+                            <div className="flex flex-col items-center p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
+                                <label className="text-sm font-bold text-gray-900 mb-4">Digital Signature</label>
+                                <div className="relative w-full max-w-[200px] h-32 mb-4 group">
+                                    <div className="w-full h-full rounded-xl bg-emerald-50 flex items-center justify-center border-2 border-dashed border-emerald-200 overflow-hidden shadow-inner transition-all group-hover:border-[#019863]">
+                                        {signaturePreview ? (
+                                            <Image src={signaturePreview} alt="Signature Preview" fill className="object-contain p-2" />
+                                        ) : (
+                                            <div className="text-center text-emerald-400 flex flex-col items-center gap-2">
+                                                <Upload size={24} />
+                                                <span className="text-xs font-medium">Upload Image</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <input type="file" id="signature" accept="image/*" onChange={handleSignatureChange} className="hidden" />
+                                    <label htmlFor="signature" className="absolute -bottom-3 -right-3 bg-[#019863] text-white p-2.5 rounded-full cursor-pointer shadow-lg hover:bg-[#017a4f] transition-colors border-2 border-white">
+                                        <Upload size={16} />
+                                    </label>
                                 </div>
-                                <input type="file" id="signature" accept="image/*" onChange={handleSignatureChange} className="hidden" />
-                                <label htmlFor="signature" className="cursor-pointer px-4 py-2 rounded-full bg-[#F4EFE6] text-gray-900 font-semibold hover:bg-[#E9DFCE] transition-colors">
-                                    Change Signature
-                                </label>
                             </div>
                         </div>
 
                         {/* --- Form Fields --- */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                                <input {...register('name', { required: 'Name is required' })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="Dr. Full Name" />
-                                {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                                <input {...register('email', { required: 'Email is required', pattern: { value: /^\S+@\S+$/i, message: 'Invalid email address' } })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="doctor@hospital.com" />
-                                {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                                <input {...register('phone', { required: 'Phone is required', pattern: { value: /^[0-9]{10}$/, message: 'Invalid phone number' } })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="1234567890" />
-                                {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone.message}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Specialization</label>
-                                <input {...register('specialization', { required: 'Specialization is required' })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="e.g., Cardiology" />
-                                {errors.specialization && <p className="text-red-500 text-sm mt-1">{errors.specialization.message}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Experience (Years)</label>
-                                <input type="number" {...register('experience', { required: 'Experience is required', min: { value: 0, message: 'Experience cannot be negative' } })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="Years of experience" />
-                                {errors.experience && <p className="text-red-500 text-sm mt-1">{errors.experience.message}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Qualification</label>
-                                <input {...register('qualification', { required: 'Qualification is required' })} className="w-full px-4 py-2 rounded-lg bg-[#F4EFE6] border-none" placeholder="e.g., MBBS, MD" />
-                                {errors.qualification && <p className="text-red-500 text-sm mt-1">{errors.qualification.message}</p>}
+                        <div className="space-y-6">
+                            <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Personal & Professional Details</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div>
+                                    <input {...register('name', { required: 'Name is required' })} className={inputClasses} placeholder="Dr. Full Name" />
+                                    {errors.name && <p className="text-red-500 text-xs mt-1 pl-1">{errors.name.message}</p>}
+                                </div>
+                                <div>
+                                    <input {...register('email', { required: 'Email is required', pattern: { value: /^\S+@\S+$/i, message: 'Invalid email address' } })} className={inputClasses} placeholder="doctor@hospital.com" />
+                                    {errors.email && <p className="text-red-500 text-xs mt-1 pl-1">{errors.email.message}</p>}
+                                </div>
+                                <div>
+                                    <input {...register('phone', { required: 'Phone is required', pattern: { value: /^[0-9]{10}$/, message: 'Invalid phone number' } })} className={inputClasses} placeholder="Mobile Number" />
+                                    {errors.phone && <p className="text-red-500 text-xs mt-1 pl-1">{errors.phone.message}</p>}
+                                </div>
+                                <div>
+                                    <input {...register('specialization', { required: 'Specialization is required' })} className={inputClasses} placeholder="Specialization (e.g., Cardiology)" />
+                                    {errors.specialization && <p className="text-red-500 text-xs mt-1 pl-1">{errors.specialization.message}</p>}
+                                </div>
+                                <div>
+                                    <input type="number" {...register('experience', { required: 'Experience is required', min: { value: 0, message: 'Experience cannot be negative' } })} className={inputClasses} placeholder="Experience (Years)" />
+                                    {errors.experience && <p className="text-red-500 text-xs mt-1 pl-1">{errors.experience.message}</p>}
+                                </div>
+                                <div>
+                                    <input {...register('qualification', { required: 'Qualification is required' })} className={inputClasses} placeholder="Qualification (e.g., MBBS, MD)" />
+                                    {errors.qualification && <p className="text-red-500 text-xs mt-1 pl-1">{errors.qualification.message}</p>}
+                                </div>
                             </div>
                         </div>
 
                         {/* --- Availability Section --- */}
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Available Days</label>
-                            <div className="flex flex-wrap gap-2">
-                                {daysOfWeek.map((day) => (
-                                    <label key={day} className="flex items-center space-x-2">
-                                        <input type="checkbox" {...register('availableDays')} value={day} className="rounded border-gray-300" />
-                                        <span className="text-sm">{day}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        </div>
+                        <div className="space-y-6">
+                            <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Availability</h3>
+                            
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-3">Available Days</label>
+                                    <div className="flex flex-wrap gap-3">
+                                        {daysOfWeek.map((day) => {
+                                            const isChecked = watch('availableDays')?.includes(day);
+                                            return (
+                                                <label key={day} className={`flex items-center px-4 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                    isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                }`}>
+                                                    <input type="checkbox" {...register('availableDays')} value={day} className="hidden" />
+                                                    <span className={`text-sm font-semibold ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{day}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
 
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Time Slots</label>
-                            <div className="flex flex-wrap gap-2">
-                                {timeSlots.map((slot) => (
-                                    <label key={slot} className="flex items-center space-x-2">
-                                        <input type="checkbox" {...register(`timeSlots.${slot}`)} className="rounded border-gray-300" />
-                                        <span className="text-sm">{slot}</span>
-                                    </label>
-                                ))}
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-3">Time Slots</label>
+                                    <div className="flex flex-wrap gap-3">
+                                        {timeSlots.map((slot) => {
+                                            const isChecked = watch(`timeSlots.${slot}`);
+                                            return (
+                                                <label key={slot} className={`flex items-center px-4 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                    isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                }`}>
+                                                    <input type="checkbox" {...register(`timeSlots.${slot}`)} className="hidden" />
+                                                    <span className={`text-sm font-semibold tracking-wide ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{slot}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         {/* --- Submit Button --- */}
-                        <div className="flex justify-end">
-                            <button type="submit" disabled={uploading} className={`px-6 py-2 rounded-full bg-[#019863] text-white font-semibold hover:bg-[#017a4f] transition-colors ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                                {uploading ? 'Updating...' : 'Update Doctor'}
+                        <div className="pt-8 border-t border-gray-100">
+                            <button
+                                type="submit"
+                                disabled={uploading}
+                                className="w-full h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-[#019863]/20 bg-[#019863] text-white font-bold text-base md:text-lg hover:bg-[#017a4f] hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2"
+                            >
+                                {uploading ? (
+                                    <>
+                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <span>Updating...</span>
+                                    </>
+                                ) : (
+                                    'Update Doctor Profile'
+                                )}
                             </button>
                         </div>
                     </form>

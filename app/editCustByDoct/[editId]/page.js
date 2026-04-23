@@ -1,30 +1,40 @@
-'use client'
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useForm } from "react-hook-form";
-import { Upload } from 'lucide-react';
+import { 
+    Upload, 
+    User, 
+    Phone, 
+    MapPin, 
+    Calendar as CalendarIcon, 
+    Activity, 
+    Check, 
+    AlertCircle,
+    ChevronLeft,
+    ShieldAlert
+} from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { toast } from 'react-hot-toast';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 const EditCustomer = ({ params }) => {
     const { data: session, status } = useSession();
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
-    const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm();
+    const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
 
-    // Extract editId from params
     const [editId, setEditId] = useState('');
-
-    // State for image handling
     const [imagePreview, setImagePreview] = useState('');
     const [originalProfilePicture, setOriginalProfilePicture] = useState('');
     const [selectedFile, setSelectedFile] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(true);
 
-    // Extract editId from params
     useEffect(() => {
         if (params?.editId) {
             setEditId(decodeURIComponent(params.editId));
@@ -34,7 +44,7 @@ const EditCustomer = ({ params }) => {
     // Check authentication and authorization
     useEffect(() => {
         if (status === 'loading') return;
-        if (!session || (session.user?.role !== 'admin' && session.user?.role !== 'doctor')) {
+        if (!session || (session.user?.role !== 'admin' && session.user?.role !== 'doctor' && session.user?.role !== 'receptionist')) {
             router.push('/');
         }
     }, [session, status, router]);
@@ -50,7 +60,7 @@ const EditCustomer = ({ params }) => {
     useEffect(() => {
         const getCustomerById = async () => {
             if (!editId || !hospCode) {
-                setLoading(false);
+                if (editId || hospCode) setLoading(false);
                 return;
             }
             setLoading(true);
@@ -77,7 +87,6 @@ const EditCustomer = ({ params }) => {
                     toast.error("Customer not found.");
                 }
             } catch (error) {
-                console.log(error.message);
                 toast.error("Failed to fetch customer details.");
             } finally {
                 setLoading(false);
@@ -89,6 +98,14 @@ const EditCustomer = ({ params }) => {
     const handleImageChange = (e) => {
         const file = e.target.files[0];
         if (file) {
+            if (file.size > 5 * 1024 * 1024) {
+                toast.error('Image size must be less than 5MB');
+                return;
+            }
+            if (!file.type.startsWith('image/')) {
+                toast.error('Please select a valid image file');
+                return;
+            }
             setSelectedFile(file);
             const reader = new FileReader();
             reader.onloadend = () => {
@@ -98,9 +115,6 @@ const EditCustomer = ({ params }) => {
         }
     };
 
-    /**
-     * Extracts the public_id from a Cloudinary URL.
-     */
     const getPublicIdFromUrl = (url) => {
         if (!url) return null;
         try {
@@ -108,38 +122,21 @@ const EditCustomer = ({ params }) => {
             const match = url.match(regex);
             return match ? match[1] : null;
         } catch (error) {
-            console.error("Error extracting public_id from URL:", error);
             return null;
         }
     };
 
-    /**
-     * Calls the backend API to delete an asset from Cloudinary.
-     */
     const deleteFromCloudinary = async (publicId) => {
         if (!publicId) return;
         try {
-            console.log(`Attempting to delete image with public_id: ${publicId}`);
-            const response = await fetch('/api/cloudinary-delete', {
+            await fetch('/api/cloudinary-delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ public_id: publicId }),
             });
-            const data = await response.json();
-            if (!response.ok) {
-                console.error(`Failed to delete Cloudinary image ${publicId}:`, data.message);
-                toast.error(`Could not delete old image: ${data.message}`);
-            } else {
-                console.log(data.message);
-            }
-        } catch (error) {
-            console.error("Error calling Cloudinary delete API:", error);
-        }
+        } catch (error) {}
     };
 
-    /**
-     * Uploads a file to Cloudinary and returns its secure URL and public ID.
-     */
     const uploadToCloudinary = async (file) => {
         const formData = new FormData();
         formData.append('file', file);
@@ -151,9 +148,7 @@ const EditCustomer = ({ params }) => {
         });
 
         const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.error.message || 'Failed to upload image');
-        }
+        if (!response.ok) throw new Error(data.error.message || 'Failed upload');
         return { secure_url: data.secure_url, public_id: data.public_id };
     };
 
@@ -164,13 +159,14 @@ const EditCustomer = ({ params }) => {
         try {
             let profilePictureUrl = originalProfilePicture;
 
-            // Step 1: Upload new image if selected
             if (selectedFile) {
+                const uploadingToast = toast.loading('Uploading new photo...');
                 newProfilePic = await uploadToCloudinary(selectedFile);
                 profilePictureUrl = newProfilePic.secure_url;
+                toast.dismiss(uploadingToast);
             }
 
-            // Step 2: Attempt to update the database
+            const updatingToast = toast.loading('Updating record...');
             const res = await fetch(`/api/${hospCode}/${editId}`, {
                 method: 'PUT',
                 headers: { 'content-type': 'application/json' },
@@ -178,218 +174,195 @@ const EditCustomer = ({ params }) => {
             });
 
             const details = await res.json();
+            toast.dismiss(updatingToast);
+
             if (!res.ok || details.error) {
                 throw new Error(details.error || 'Failed to update customer');
             }
 
-            // Step 3: On successful DB update, delete the OLD image
             if (newProfilePic) {
                 const oldPublicId = getPublicIdFromUrl(originalProfilePicture);
                 await deleteFromCloudinary(oldPublicId);
             }
 
-            toast.success(details.message || 'Customer updated successfully!');
+            toast.success('Record updated successfully!');
             router.push('/owner');
 
         } catch (error) {
-            // Step 4 (Rollback): If any error occurred, delete the NEWLY uploaded image
-            toast.error('Update failed: ' + error.message);
-            if (newProfilePic) {
-                console.log("Rolling back profile picture upload...");
-                await deleteFromCloudinary(newProfilePic.public_id);
-            }
+            toast.error(error.message);
+            if (newProfilePic) await deleteFromCloudinary(newProfilePic.public_id);
         } finally {
             setUploading(false);
         }
     };
-    
+
     if (status === 'loading' || loading || hospCodeLoading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p className="text-[#019863] font-semibold text-lg">Loading Customer Details...</p>
-                </div>
-            </div>
-        )
+        return <Loader variant="fullpage" message="Loading Patient Details…" submessage="Preparing secure edit environment." />;
     }
 
-    // Authorization check
-    if (status === 'unauthenticated' || (session && session.user?.role !== 'admin' && session.user?.role !== 'doctor')) {
-        router.push('/');
-        return null;
-    }
+    if (!hospCode) return null;
 
-    // No hospital selected
-    if (!hospCode) {
-        return null; // Will redirect via useEffect
-    }
+    const inputClasses = "w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white focus:border-emerald-400 transition-all placeholder-gray-400";
 
     return (
-        <div className="min-h-screen bg-white">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-                <header className="py-6">
-                    <h1 className="text-3xl md:text-4xl font-bold text-[#1C160C] tracking-tight">
-                        Patient Information
-                    </h1>
-                </header>
-
-                <form className="space-y-6 pb-12" onSubmit={handleSubmit(UpdateCustomer)}>
-                    <div className="flex flex-col items-center mb-6">
-                        <div className="relative w-32 h-32 mb-4">
-                            {imagePreview ? (
-                                <Image
-                                    src={imagePreview}
-                                    alt="Profile Preview"
-                                    fill
-                                    className="rounded-full object-cover"
-                                />
-                            ) : (
-                                <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center">
-                                    <Upload size={32} className="text-gray-400" />
-                                </div>
-                            )}
-                        </div>
-                        <input
-                            type="file"
-                            id="profilePicture"
-                            accept="image/*"
-                            onChange={handleImageChange}
-                            className="hidden"
-                        />
-                        <label
-                            htmlFor="profilePicture"
-                            className={`cursor-pointer px-4 py-2 rounded-full bg-[#F4EFE6] text-gray-900 font-semibold hover:bg-[#E9DFCE] transition-colors ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        >
-                            {uploading ? 'Uploading...' : 'Change Photo'}
-                        </label>
+        <div className="min-h-screen bg-white font-sans pb-24">
+            <ToastContainer position="top-center" autoClose={3000} hideProgressBar theme="colored" style={{ zIndex: 9999, top: '20px' }} />
+            
+            {/* ── Page header ── */}
+            <div className="bg-emerald-50/40 border-b border-emerald-100 pb-6 pt-8 md:pt-12 px-4 sticky top-0 z-20 backdrop-blur-md">
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
+                    <div>
+                        <p className="inline-block border border-emerald-200 bg-white/60 text-emerald-600 font-semibold text-[10px] px-2.5 py-0.5 rounded-full tracking-widest uppercase mb-1.5 md:mb-3">
+                            Patient Management
+                        </p>
+                        <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 leading-tight tracking-tight">
+                            Edit Patient Profile
+                        </h1>
                     </div>
-
-                    <div className="grid grid-cols-1 gap-6">
-                        <input
-                            className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                            type="text"
-                            placeholder="Enter your full name"
-                            {...register('name', {
-                                required: { value: true, message: 'This field is required' },
-                                minLength: { value: 3, message: 'Min length for name is 3' },
-                                maxLength: { value: 30, message: 'Max length for length is 30' }
-                            })}
-                        />
-                        {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
-
-                        <div className="flex flex-col sm:flex-row gap-4 p-4 rounded-xl border border-[#E9DFCE]">
-                            <label className="inline-flex items-center">
-                                <input
-                                    type="radio"
-                                    value="male"
-                                    className="mr-2"
-                                    {...register("gender", { required: true })}
-                                />
-                                <span className="text-[#1C160C]">Male</span>
-                            </label>
-                            <label className="inline-flex items-center">
-                                <input
-                                    type="radio"
-                                    value="female"
-                                    className="mr-2"
-                                    {...register("gender", { required: true })}
-                                />
-                                <span className="text-[#1C160C]">Female</span>
-                            </label>
-                        </div>
-                        {errors.gender && <p className="text-red-500 text-sm">This field is required.</p>}
-
-                        <div className="space-y-2">
-                            <label className="block text-[#1C160C] font-medium">Date of Birth</label>
-                            <input
-                                className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C]"
-                                type="date"
-                                {...register('dob', { required: { value: true, message: 'This field is required' } })}
-                            />
-                            {errors.dob && <p className="text-red-500 text-sm">{errors.dob.message}</p>}
-                        </div>
-
-                        <input
-                            className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] bg-gray-100"
-                            type="email"
-                            disabled
-                            {...register('email')}
-                        />
-                        
-                        <input
-                            className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                            type="number"
-                            placeholder="Enter your Phone number"
-                            {...register('phone', {
-                                required: { value: true, message: 'This field is required' },
-                                minLength: { value: 10, message: 'Phone No must be in 10 digit' },
-                                maxLength: { value: 10, message: 'Phone No must be in 10 digit' }
-                            })}
-                        />
-                        {errors.phone && <p className="text-red-500 text-sm">{errors.phone.message}</p>}
-
-                        <textarea
-                            className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                            placeholder="Enter your local address"
-                            rows="3"
-                            {...register('localaddress', {
-                                required: { value: true, message: 'This field is required' },
-                                minLength: { value: 8, message: 'Min length for address is 8' },
-                                maxLength: { value: 150, message: 'Max length for address is 150' }
-                            })}
-                        />
-                        {errors.localaddress && <p className="text-red-500 text-sm">{errors.localaddress.message}</p>}
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            <div>
-                                <input
-                                    className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                                    type="text"
-                                    placeholder="Enter your city"
-                                    {...register('city', {
-                                        required: { value: true, message: 'This field is required' },
-                                        minLength: { value: 2, message: 'Min length for city is 2' },
-                                        maxLength: { value: 15, message: 'Max length for city is 15' }
-                                    })}
-                                />
-                                {errors.city && <p className="text-red-500 text-sm">{errors.city.message}</p>}
-                            </div>
-                            <div>
-                                <input
-                                    className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                                    type="text"
-                                    placeholder="Enter your state"
-                                    {...register('state', {
-                                        required: { value: true, message: 'This field is required' },
-                                        minLength: { value: 2, message: 'Min length for state is 2' },
-                                        maxLength: { value: 15, message: 'Max length for state is 15' }
-                                    })}
-                                />
-                                {errors.state && <p className="text-red-500 text-sm">{errors.state.message}</p>}
-                            </div>
-                        </div>
-
-                        <textarea
-                            className="w-full px-4 py-3 rounded-xl border border-[#E9DFCE] focus:border-[#E9DFCE] focus:outline-none focus:ring-0 text-[#1C160C] placeholder-[#A18249]"
-                            placeholder="Allergic to any medicines and if so (Mention details)"
-                            rows="3"
-                            {...register('allergy')}
-                        />
-                        {errors.allergy && <p className="text-red-500 text-sm">{errors.allergy.message}</p>}
-                    </div>
-
-                    <div className="flex justify-center sm:justify-start">
-                        <button
-                            type="submit"
-                            disabled={uploading}
-                            className={`px-8 py-3 rounded-full bg-[#019863] text-white font-bold hover:bg-[#018756] transition-colors duration-200 ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        >
-                            {uploading ? 'Updating...' : 'Submit'}
-                        </button>
-                    </div>
-                </form>
+                </div>
             </div>
+
+            <main className="px-4 pt-6 md:pt-10 flex justify-center pb-12">
+                <div className="w-full max-w-4xl">
+                    <form className="flex flex-col md:flex-row gap-8 lg:gap-12 items-start" onSubmit={handleSubmit(UpdateCustomer)}>
+                        
+                        {/* LEFT COLUMN: Profile Picture */}
+                        <div className="w-full md:w-72 lg:w-80 shrink-0 space-y-8 bg-gray-50/50 md:bg-transparent rounded-3xl md:rounded-none p-5 md:p-0 border border-gray-100 md:border-transparent">
+                            <div className="flex flex-col items-center">
+                                <div className="relative w-32 h-32 md:w-40 md:h-40 mb-4 group">
+                                    <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-emerald-300">
+                                        {imagePreview ? (
+                                            <Image src={imagePreview} alt="Preview" fill className="object-cover" />
+                                        ) : (
+                                            <div className="text-center text-emerald-400">
+                                                <Upload className="w-8 h-8 md:w-10 md:h-10 mx-auto" />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
+                                    <label htmlFor="profilePicture" className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-emerald-600 text-white p-2.5 md:p-3 rounded-full cursor-pointer shadow-lg hover:bg-emerald-500 transition-colors border-2 border-white">
+                                        <Upload className="w-4 h-4 md:w-5 md:h-5" />
+                                    </label>
+                                </div>
+                                <p className="text-[12px] font-bold text-gray-400 uppercase tracking-widest text-center">Patient Photo (Optional)</p>
+                            </div>
+                            
+                            <div className="hidden md:block p-6 bg-emerald-50/50 rounded-3xl border border-emerald-100">
+                                <h4 className="text-xs font-bold text-emerald-700 uppercase mb-2 flex items-center gap-2">
+                                    <ShieldAlert size={14} /> Editing Note
+                                </h4>
+                                <p className="text-[11px] text-emerald-600 leading-relaxed font-medium">
+                                    Updating patient information will reflect across all modules. Ensure all legal details are accurate before saving.
+                                </p>
+                            </div>
+                        </div>
+
+                        <hr className="border-gray-100 md:hidden w-full" />
+
+                        {/* RIGHT COLUMN: Personal Info Form */}
+                        <div className="flex-1 w-full bg-white md:bg-gray-50/40 md:border md:border-gray-100 md:p-8 md:rounded-[2rem] md:shadow-sm flex flex-col h-full">
+                            <div className="space-y-4 md:space-y-5">
+                                <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-2">Personal Details</h3>
+                                
+                                <div className="relative">
+                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                    <input className={inputClasses} type='text' placeholder='Patient Full Name' {...register('name', { required: 'Name is required' })} />
+                                    {errors.name && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.name.message}</p>}
+                                </div>
+
+                                <div className="flex gap-3">
+                                    <label className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border cursor-pointer transition-all ${
+                                        watch('gender') === 'male' ? 'bg-emerald-50 border-emerald-400 shadow-sm ring-1 ring-emerald-400' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-emerald-200'
+                                    }`}>
+                                        <input type="radio" value="male" {...register("gender", { required: "Select gender" })} className="hidden" />
+                                        {watch('gender') === 'male' && <Check size={16} className="text-emerald-600" />}
+                                        <span className={`text-sm font-semibold ${watch('gender') === 'male' ? 'text-emerald-700' : 'text-gray-700'}`}>Male</span>
+                                    </label>
+                                    <label className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border cursor-pointer transition-all ${
+                                        watch('gender') === 'female' ? 'bg-emerald-50 border-emerald-400 shadow-sm ring-1 ring-emerald-400' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-emerald-200'
+                                    }`}>
+                                        <input type="radio" value="female" {...register("gender", { required: "Select gender" })} className="hidden" />
+                                        {watch('gender') === 'female' && <Check size={16} className="text-emerald-600" />}
+                                        <span className={`text-sm font-semibold ${watch('gender') === 'female' ? 'text-emerald-700' : 'text-gray-700'}`}>Female</span>
+                                    </label>
+                                </div>
+
+                                <div className="relative">
+                                    <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
+                                    <input className={`${inputClasses} custom-date-input`} type='date' max={new Date().toISOString().split('T')[0]} {...register('dob', { required: 'Date of birth is required' })} />
+                                    {errors.dob && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.dob.message}</p>}
+                                </div>
+
+                                <div className="relative opacity-60">
+                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 flex items-center justify-center font-bold text-xs">ID</div>
+                                    <input className={`${inputClasses} bg-gray-100 cursor-not-allowed`} type='text' disabled {...register('email')} />
+                                </div>
+
+                                <div className="relative">
+                                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                    <input className={inputClasses} type='tel' placeholder='Mobile Number' {...register('phone', { required: 'Phone required', pattern: { value: /^[6-9]\d{9}$/, message: 'Invalid Indian phone' }})} />
+                                    {errors.phone && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.phone.message}</p>}
+                                </div>
+
+                                <div className="relative">
+                                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                    <textarea className={`${inputClasses} h-24 resize-none py-3`} placeholder='Complete Address' {...register('localaddress', { required: 'Address required' })} />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <input className={`${inputClasses} pl-4`} type='text' placeholder='City' {...register('city', { required: true })} />
+                                    <input className={`${inputClasses} pl-4`} type='text' placeholder='State' {...register('state', { required: true })} />
+                                </div>
+
+                                <div className="relative">
+                                    <Activity className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+                                    <input className={inputClasses} type='text' placeholder='Allergies (comma separated)' {...register('allergy')} />
+                                </div>
+                            </div>
+                            
+                            <style jsx>{`
+                                .custom-date-input::-webkit-calendar-picker-indicator {
+                                    background: transparent;
+                                    bottom: 0;
+                                    color: transparent;
+                                    cursor: pointer;
+                                    height: auto;
+                                    left: 0;
+                                    position: absolute;
+                                    right: 0;
+                                    top: 0;
+                                    width: auto;
+                                }
+                                .scrollbar-none::-webkit-scrollbar { display: none; }
+                            `}</style>
+
+                            <div className="pt-8 pb-4 bottom-0 sticky md:static md:mt-auto md:pb-0 z-10 bg-gradient-to-t from-white via-white md:bg-none to-transparent">
+                                <button 
+                                    className="w-full h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-emerald-600/20 bg-emerald-600 text-white font-bold text-base md:text-lg hover:bg-emerald-500 hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2" 
+                                    type='submit' 
+                                    disabled={uploading}
+                                >
+                                    {uploading ? (
+                                        <>
+                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            <span>Saving Changes...</span>
+                                        </>
+                                    ) : (
+                                        'Save Changes'
+                                    )}
+                                </button>
+                                <button 
+                                    type="button"
+                                    onClick={() => router.back()}
+                                    className="w-full mt-3 h-12 md:h-14 rounded-xl border border-gray-200 text-gray-500 font-bold text-sm hover:bg-gray-50 transition-all flex items-center justify-center gap-2"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </main>
         </div>
     );
 };

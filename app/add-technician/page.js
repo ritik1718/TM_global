@@ -14,6 +14,7 @@ import {
     Upload
 } from "lucide-react";
 import Sidebar from '@/components/AdminSidebar';
+import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 
 const TechnicianForm = () => {
@@ -214,14 +215,7 @@ const TechnicianForm = () => {
 
     // Loading state
     if (status === 'loading' || hospCodeLoading) {
-        return (
-            <div className="flex justify-center items-center h-screen">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p className="text-xl text-gray-600">Loading...</p>
-                </div>
-            </div>
-        );
+        return <Loader variant="fullpage" message="Loading..." submessage="Preparing secure technician module." />;
     }
 
     // Not authorized
@@ -234,207 +228,232 @@ const TechnicianForm = () => {
         return null;
     }
 
+    const inputClasses = "w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all placeholder-gray-400";
+
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
-            <Sidebar userRole={userRole} activePage="Add Technician"/>
-            <div className="flex-1 bg-white font-sans overflow-x-hidden">
-                <div className="max-w-4xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
-                    <div className="bg-white rounded-xl shadow-sm p-4 md:p-6">
-                        <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">Add New Technician</h1>
+        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
+            <Sidebar userRole={userRole} activePage="Add Technician" />
+            <div className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+                <div className="max-w-4xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
+                    <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Add New Technician</h1>
+                        <p className="text-sm text-gray-500 mt-1">Register a new technician to your hospital's staff network.</p>
+                    </div>
 
-                        {message && (
-                            <div className={`p-3 rounded-md mb-4 ${message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                {message.text}
-                            </div>
-                        )}
+                    {message && (
+                        <div className={`p-4 rounded-xl mb-6 font-medium text-sm border ${message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
+                            {message.text}
+                        </div>
+                    )}
 
-                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 md:space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center border-b pb-6">
-                                {/* Profile Picture Upload */}
-                                <div className="flex flex-col items-center">
-                                    <label className="text-sm font-medium text-gray-700 mb-2">Profile Picture</label>
-                                    <div className="relative w-24 h-24 md:w-32 md:h-32 mb-4">
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+                        {/* --- Image Uploads Section --- */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start pb-6">
+                            <div className="flex flex-col items-center p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
+                                <label className="text-sm font-bold text-gray-900 mb-4">Profile Picture</label>
+                                <div className="relative w-32 h-32 md:w-40 md:h-40 mb-4 group">
+                                    <div className="w-full h-full rounded-full bg-emerald-50 flex items-center justify-center border-4 border-emerald-100 overflow-hidden shadow-md transition-all group-hover:border-[#019863]">
                                         {imagePreview ? (
-                                            <img src={imagePreview} alt="Profile Preview" className="w-full h-full rounded-full object-cover"/>
+                                            <img src={imagePreview} alt="Profile Preview" className="w-full h-full object-cover"/>
                                         ) : (
-                                            <div className="w-full h-full rounded-full bg-[#F4EFE6] flex items-center justify-center">
-                                                <Upload size={24} className="text-gray-400" />
+                                            <div className="text-center text-emerald-400">
+                                                <Upload size={32} />
                                             </div>
                                         )}
                                     </div>
                                     <input type="file" id="profilePicture" accept="image/*" onChange={handleImageChange} className="hidden" />
-                                    <label htmlFor="profilePicture" className="cursor-pointer px-3 py-1 rounded-full bg-[#F4EFE6] text-gray-900 text-sm font-semibold hover:bg-[#E9DFCE]">
-                                        Select Photo
-                                    </label>
-                                </div>
-
-                                {/* Signature Upload */}
-                                <div className="flex flex-col items-center">
-                                    <label className="text-sm font-medium text-gray-700 mb-2">Signature</label>
-                                    <div className="relative w-32 h-24 mb-4 border border-dashed rounded-lg flex items-center justify-center bg-[#F4EFE6]">
-                                        {signaturePreview ? (
-                                            <img src={signaturePreview} alt="Signature Preview" className="w-full h-full object-contain p-1"/>
-                                        ) : (
-                                            <Upload size={24} className="text-gray-400" />
-                                        )}
-                                    </div>
-                                    <input type="file" id="signature" accept="image/*" onChange={handleSignatureChange} className="hidden" />
-                                    <label htmlFor="signature" className="cursor-pointer px-3 py-1 rounded-full bg-[#F4EFE6] text-gray-900 text-sm font-semibold hover:bg-[#E9DFCE]">
-                                        Select Signature
+                                    <label htmlFor="profilePicture" className="absolute bottom-2 right-2 bg-[#019863] text-white p-2.5 rounded-full cursor-pointer shadow-lg hover:bg-[#017a4f] transition-colors border-2 border-white">
+                                        <Upload size={16} />
                                     </label>
                                 </div>
                             </div>
 
-                            {/* Form fields */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                            <div className="flex flex-col items-center p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
+                                <label className="text-sm font-bold text-gray-900 mb-4">Digital Signature</label>
+                                <div className="relative w-full max-w-[200px] h-32 mb-4 group">
+                                    <div className="w-full h-full rounded-xl bg-emerald-50 flex items-center justify-center border-2 border-dashed border-emerald-200 overflow-hidden shadow-inner transition-all group-hover:border-[#019863]">
+                                        {signaturePreview ? (
+                                            <img src={signaturePreview} alt="Signature Preview" className="w-full h-full object-contain p-2"/>
+                                        ) : (
+                                            <div className="text-center text-emerald-400 flex flex-col items-center gap-2">
+                                                <Upload size={24} />
+                                                <span className="text-xs font-medium">Upload Image</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <input type="file" id="signature" accept="image/*" onChange={handleSignatureChange} className="hidden" />
+                                    <label htmlFor="signature" className="absolute -bottom-3 -right-3 bg-[#019863] text-white p-2.5 rounded-full cursor-pointer shadow-lg hover:bg-[#017a4f] transition-colors border-2 border-white">
+                                        <Upload size={16} />
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* --- Form Fields --- */}
+                        <div className="space-y-6">
+                            <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Personal & Professional Details</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
                                     <input
                                         {...register('name', { required: 'Name is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
+                                        className={inputClasses}
                                         placeholder="Full Name"
                                     />
-                                    {errors.name && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.name.message}</p>}
+                                    {errors.name && <p className="text-red-500 text-xs mt-1 pl-1">{errors.name.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
                                     <input
                                         {...register('email', {
                                             required: 'Email is required',
                                             pattern: { value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i, message: 'Invalid email address' }
                                         })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
+                                        className={inputClasses}
                                         placeholder="technician@hospital.com"
                                     />
-                                    {errors.email && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.email.message}</p>}
+                                    {errors.email && <p className="text-red-500 text-xs mt-1 pl-1">{errors.email.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Employee ID</label>
                                     <input
                                         {...register('employeeId', { required: 'Employee ID is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="e.g., TCH-1001"
+                                        className={inputClasses}
+                                        placeholder="Employee ID (e.g., TCH-1001)"
                                     />
-                                    {errors.employeeId && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.employeeId.message}</p>}
+                                    {errors.employeeId && <p className="text-red-500 text-xs mt-1 pl-1">{errors.employeeId.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
                                     <input
                                         {...register('phone', {
                                             required: 'Phone is required',
                                             pattern: { value: /^[0-9]{10}$/, message: 'Phone number must be 10 digits' }
                                         })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="1234567890"
+                                        className={inputClasses}
+                                        placeholder="Mobile Number"
                                     />
-                                    {errors.phone && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.phone.message}</p>}
+                                    {errors.phone && <p className="text-red-500 text-xs mt-1 pl-1">{errors.phone.message}</p>}
                                 </div>
                                 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
                                     <input
                                         {...register('department', { required: 'Department is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="e.g., Radiology, Laboratory"
+                                        className={inputClasses}
+                                        placeholder="Department (e.g., Radiology)"
                                     />
-                                    {errors.department && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.department.message}</p>}
+                                    {errors.department && <p className="text-red-500 text-xs mt-1 pl-1">{errors.department.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Job Title</label>
                                     <input
                                         {...register('jobTitle', { required: 'Job Title is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="e.g., MRI Technician, Phlebotomist"
+                                        className={inputClasses}
+                                        placeholder="Job Title (e.g., MRI Technician)"
                                     />
-                                    {errors.jobTitle && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.jobTitle.message}</p>}
+                                    {errors.jobTitle && <p className="text-red-500 text-xs mt-1 pl-1">{errors.jobTitle.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Experience (Years)</label>
                                     <input
                                         type="number"
                                         {...register('experience', {
                                             required: 'Experience is required',
                                             min: { value: 0, message: 'Experience cannot be negative' }
                                         })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="Years of experience"
+                                        className={inputClasses}
+                                        placeholder="Experience (Years)"
                                     />
-                                    {errors.experience && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.experience.message}</p>}
+                                    {errors.experience && <p className="text-red-500 text-xs mt-1 pl-1">{errors.experience.message}</p>}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Qualification</label>
                                     <input
                                         {...register('qualification', { required: 'Qualification is required' })}
-                                        className="w-full px-3 py-2 md:px-4 md:py-2 rounded-lg bg-[#F4EFE6] border-none"
-                                        placeholder="e.g., ARRT (R), ASCP"
+                                        className={inputClasses}
+                                        placeholder="Qualification (e.g., ARRT (R))"
                                     />
-                                    {errors.qualification && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.qualification.message}</p>}
+                                    {errors.qualification && <p className="text-red-500 text-xs mt-1 pl-1">{errors.qualification.message}</p>}
                                 </div>
                             </div>
+                        </div>
 
-                            {/* Availability Section */}
-                            <div className="space-y-3 md:space-y-4">
-                                <h2 className="text-md md:text-lg font-semibold">Availability</h2>
+                        {/* --- Availability Section --- */}
+                        <div className="space-y-6">
+                            <h3 className="text-sm md:text-base font-bold text-gray-900 border-b border-gray-100 pb-2">Availability</h3>
+                            
+                            <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Available Days</label>
-                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-1 md:gap-2">
-                                        {daysOfWeek.map((day) => (
-                                            <label key={day} className="flex items-center space-x-1 md:space-x-2">
-                                                <input
-                                                    type="checkbox"
-                                                    value={day}
-                                                    checked={watch('availability.days')?.includes(day)}
-                                                    onChange={() => handleCheckboxChange(day, 'days')}
-                                                    className="rounded border-gray-300"
-                                                />
-                                                <span className="text-xs md:text-sm">{day}</span>
-                                            </label>
-                                        ))}
+                                    <label className="block text-sm font-semibold text-gray-700 mb-3">Available Days</label>
+                                    <div className="flex flex-wrap gap-3">
+                                        {daysOfWeek.map((day) => {
+                                            const isChecked = watch('availability.days')?.includes(day);
+                                            return (
+                                                <label key={day} className={`flex items-center px-4 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                    isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                }`}>
+                                                    <input
+                                                        type="checkbox"
+                                                        value={day}
+                                                        checked={isChecked}
+                                                        onChange={() => handleCheckboxChange(day, 'days')}
+                                                        className="hidden"
+                                                    />
+                                                    <span className={`text-sm font-semibold ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{day}</span>
+                                                </label>
+                                            );
+                                        })}
                                     </div>
-                                    {errors.availability?.days && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.availability.days.message}</p>}
+                                    {errors.availability?.days && <p className="text-red-500 text-xs mt-1 pl-1">{errors.availability.days.message}</p>}
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Time Slots</label>
-                                    <div className="grid grid-cols-2 md:flex md:flex-wrap gap-1 md:gap-2">
-                                        {timeSlots.map((slot) => (
-                                            <label key={slot} className="flex items-center space-x-1 md:space-x-2">
-                                                <input
-                                                    type="checkbox"
-                                                    value={slot}
-                                                    checked={watch('availability.timeSlots')?.includes(slot)}
-                                                    onChange={() => handleCheckboxChange(slot, 'timeSlots')}
-                                                    className="rounded border-gray-300"
-                                                />
-                                                <span className="text-xs md:text-sm">{slot}</span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                    {errors.availability?.timeSlots && <p className="text-red-500 text-xs md:text-sm mt-1">{errors.availability.timeSlots.message}</p>}
-                                </div>
-                            </div>
 
-                            {/* Submit Button */}
-                            <div className="flex justify-end mt-4">
-                                <button
-                                    type="submit"
-                                    disabled={submitLoading}
-                                    className={`px-4 py-2 md:px-6 md:py-2 rounded-full bg-[#019863] text-white text-sm md:text-base font-semibold hover:bg-[#017a4f] transition-colors ${submitLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                >
-                                    {submitLoading ? 'Adding Technician...' : 'Add Technician'}
-                                </button>
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-3">Time Slots</label>
+                                    <div className="flex flex-wrap gap-3">
+                                        {timeSlots.map((slot) => {
+                                            const isChecked = watch('availability.timeSlots')?.includes(slot);
+                                            return (
+                                                <label key={slot} className={`flex items-center px-4 py-2.5 rounded-xl border cursor-pointer transition-all ${
+                                                    isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
+                                                }`}>
+                                                    <input
+                                                        type="checkbox"
+                                                        value={slot}
+                                                        checked={isChecked}
+                                                        onChange={() => handleCheckboxChange(slot, 'timeSlots')}
+                                                        className="hidden"
+                                                    />
+                                                    <span className={`text-sm font-semibold tracking-wide ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{slot}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                    {errors.availability?.timeSlots && <p className="text-red-500 text-xs mt-1 pl-1">{errors.availability.timeSlots.message}</p>}
+                                </div>
                             </div>
-                        </form>
-                    </div>
+                        </div>
+
+                        {/* --- Submit Button --- */}
+                        <div className="pt-8 border-t border-gray-100">
+                            <button
+                                type="submit"
+                                disabled={submitLoading}
+                                className="w-full h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-[#019863]/20 bg-[#019863] text-white font-bold text-base md:text-lg hover:bg-[#017a4f] hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2"
+                            >
+                                {submitLoading ? (
+                                    <>
+                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <span>Adding Technician...</span>
+                                    </>
+                                ) : (
+                                    'Register Technician'
+                                )}
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
-    );
+);
 };
 
 export default TechnicianForm;

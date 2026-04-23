@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from '../auth/[...nextauth]/route'; 
+import { withAuth } from '@/app/lib/authMiddleware';
 
 cloudinary.config({ 
   cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, 
@@ -10,11 +11,8 @@ cloudinary.config({
   secure: true
 });
 
-export async function POST(request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+export const POST = withAuth(async (request) => {
+  // Session is handled by withAuth
 
   const { publicId } = await request.json();
   if (!publicId) {
@@ -34,4 +32,4 @@ export async function POST(request) {
     console.error("Error generating signed URL:", error);
     return NextResponse.json({ error: 'Could not generate URL' }, { status: 500 });
   }
-}
+}, { allowedRoles: ['admin', 'doctor', 'patient'] });

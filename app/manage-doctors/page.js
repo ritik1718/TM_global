@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import Sidebar from '@/components/AdminSidebar';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 const ManageDoctors = () => {
     const { data: session, status } = useSession();
@@ -136,14 +137,7 @@ const ManageDoctors = () => {
 
     // Show loader while checking session or hospital
     if (status === 'loading' || hospCodeLoading) {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                    <p>Loading...</p>
-                </div>
-            </div>
-        );
+        return <Loader variant="fullpage" message="Loading..." submessage="Preparing doctor management securely." />;
     }
 
     // No hospital selected
@@ -156,20 +150,23 @@ const ManageDoctors = () => {
         return (
             <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
                 <Sidebar userRole={'admin'} activePage="Manage Doctors"/>
-                <main className="flex-1 bg-white font-sans overflow-x-hidden">
-                    <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
-                        <div className="bg-white rounded-xl shadow-sm p-4 md:p-6">
-                            <h1 className="text-xl md:text-2xl font-bold mb-6">Manage Doctors</h1>
-                            <div className="flex flex-col md:flex-row gap-4 mb-6">
+                <main className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
+                    <div className="max-w-6xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8 mt-4 md:mt-0">
+                        <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
+                            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Manage Doctors</h1>
+                            <p className="text-sm text-gray-500 mt-1">View, search, edit or remove doctors from your hospital network.</p>
+                        </div>
+
+                        <div className="flex flex-col md:flex-row gap-4 mb-8">
                                 {/* Search Input */}
                                 <div className="relative flex-1">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <Search size={18} className="text-gray-400" />
+                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                        <Search size={20} className="text-gray-400" />
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder="Search doctors..."
-                                        className="pl-10 w-full px-4 py-2 rounded-lg bg-gray-100 border-none"
+                                        placeholder="Search by name or email..."
+                                        className="pl-11 w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all placeholder-gray-400"
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                     />
@@ -177,9 +174,10 @@ const ManageDoctors = () => {
                                 {/* Speciality Filter */}
                                 <div className="w-full md:w-64">
                                     <select
-                                        className="w-full px-4 py-2 rounded-lg bg-gray-100 border-none"
+                                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-[#019863] transition-all appearance-none cursor-pointer"
                                         value={selectedSpeciality}
                                         onChange={(e) => setSelectedSpeciality(e.target.value)}
+                                        style={{ backgroundImage: "url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e\")", backgroundPosition: "right 0.5rem center", backgroundRepeat: "no-repeat", backgroundSize: "1.5em 1.5em", paddingRight: "2.5rem" }}
                                     >
                                         {specialities.map(speciality => (
                                             <option key={speciality} value={speciality}>{speciality}</option>
@@ -190,74 +188,67 @@ const ManageDoctors = () => {
                             
                             {/* Conditional display for the doctor list */}
                             {isDataLoading ? (
-                                <div className="text-center py-10">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#019863] mx-auto mb-4"></div>
-                                    <p>Loading doctors...</p>
-                                </div>
+                                <Loader variant="inline" message="Loading doctors..." />
                             ) : filteredDoctors.length === 0 ? (
-                                <div className="text-center py-10 bg-gray-50 rounded-lg"><p className="text-gray-500">No doctors found.</p></div>
+                                <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                                    <p className="text-gray-500 font-medium">No doctors found.</p>
+                                </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="min-w-full divide-y divide-gray-200">
-                                        {/* Table Head */}
-                                        <thead className="bg-gray-50">
-                                            <tr>
-                                                <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                                                <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Specialization</th>
-                                                <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Experience</th>
-                                                <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Contact</th>
-                                                <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Availability</th>
-                                                <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        {/* Table Body */}
-                                        <tbody className="bg-white divide-y divide-gray-200">
-                                            {filteredDoctors.map((doctor) => (
-                                                <tr key={doctor._id} className="hover:bg-gray-50">
-                                                    <td className="px-4 py-4 whitespace-nowrap">
-                                                        <div className="flex items-center">
-                                                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center relative">
-                                                                <Link href={`/dr-patients/${doctor.email}`}>
-                                                                    <Image 
-                                                                        src={doctor.profilePicture || 'https://placehold.co/40x40/E0E0E0/6C6C6C?text=Dr'} 
-                                                                        alt={doctor.name} 
-                                                                        fill
-                                                                        className="rounded-full object-cover" 
-                                                                    />
-                                                                </Link>
-                                                            </div>
-                                                            <div className="ml-4">
-                                                                <Link href={`/dr-patients/${doctor.email}`}>
-                                                                    <div className="text-sm font-medium text-gray-900 hover:text-[#019863]">{doctor.name}</div>
-                                                                </Link>
-                                                                <div className="text-sm text-gray-500 md:hidden">{doctor.specialization}</div>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-4 whitespace-nowrap hidden md:table-cell"><div className="text-sm text-gray-900">{doctor.specialization}</div></td>
-                                                    <td className="px-4 py-4 whitespace-nowrap hidden md:table-cell"><div className="text-sm text-gray-900">{doctor.experience} yrs</div></td>
-                                                    <td className="px-4 py-4 whitespace-nowrap hidden lg:table-cell">
-                                                        <div className="text-sm text-gray-900">{doctor.email}</div>
-                                                        <div className="text-sm text-gray-500">{doctor.phone}</div>
-                                                    </td>
-                                                    <td className="px-4 py-4 whitespace-nowrap hidden sm:table-cell">
-                                                        <div className="text-sm text-gray-900">{doctor.availability?.days?.slice(0, 2).join(', ')}{doctor.availability?.days?.length > 2 && '...'}</div>
-                                                    </td>
-                                                    <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                        <div className="flex items-center justify-end space-x-2">
-                                                            <Link href={`/edit-dr-profiles/${doctor.email}`}>
-                                                                <button className="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50"><Pencil size={16} /></button>
-                                                            </Link>
-                                                            <button onClick={() => handleDelete(doctor)} className="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50"><Trash2 size={16} /></button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                                    {filteredDoctors.map((doctor) => (
+                                        <div key={doctor._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow p-5 flex flex-col relative group">
+                                            <div className="absolute top-4 right-4">
+                                                <span className="px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-full bg-emerald-50 text-[#019863] border border-emerald-100">
+                                                    {doctor.specialization}
+                                                </span>
+                                            </div>
+                                            
+                                            <div className="flex items-center mb-4 mt-2">
+                                                <div className="relative h-14 w-14 rounded-full border-2 border-emerald-50 overflow-hidden bg-gray-100 shadow-sm flex-shrink-0">
+                                                    <Link href={`/dr-patients/${doctor.email}`}>
+                                                        <Image 
+                                                            src={doctor.profilePicture || 'https://placehold.co/40x40/E0E0E0/6C6C6C?text=Dr'} 
+                                                            alt={doctor.name} 
+                                                            fill
+                                                            className="object-cover" 
+                                                        />
+                                                    </Link>
+                                                </div>
+                                                <div className="ml-4 pr-8">
+                                                    <Link href={`/dr-patients/${doctor.email}`}>
+                                                        <h3 className="text-base font-bold text-gray-900 hover:text-[#019863] transition-colors line-clamp-1">{doctor.name}</h3>
+                                                    </Link>
+                                                    <p className="text-xs font-medium text-gray-500 line-clamp-1">{doctor.email}</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-2 mb-6 flex-1">
+                                                <div className="flex items-center text-sm text-gray-600">
+                                                    <span className="font-semibold w-20 text-gray-400 text-xs uppercase tracking-wider">Exp.</span>
+                                                    <span className="font-medium">{doctor.experience} yrs</span>
+                                                </div>
+                                                <div className="flex items-center text-sm text-gray-600">
+                                                    <span className="font-semibold w-20 text-gray-400 text-xs uppercase tracking-wider">Phone</span>
+                                                    <span className="font-medium">{doctor.phone}</span>
+                                                </div>
+                                                <div className="flex items-center text-sm text-gray-600">
+                                                    <span className="font-semibold w-20 text-gray-400 text-xs uppercase tracking-wider">Days</span>
+                                                    <span className="font-medium line-clamp-1">{doctor.availability?.days?.join(', ') || 'N/A'}</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center justify-between pt-4 border-t border-gray-50 mt-auto">
+                                                <Link href={`/edit-dr-profiles/${doctor.email}`} className="flex items-center justify-center gap-2 flex-1 py-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors mr-2">
+                                                    <Pencil size={16} /> Edit
+                                                </Link>
+                                                <button onClick={() => handleDelete(doctor)} className="flex items-center justify-center gap-2 flex-1 py-2 text-sm font-semibold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition-colors ml-2">
+                                                    <Trash2 size={16} /> Delete
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
-                        </div>
                     </div>
                 </main>
             </div>

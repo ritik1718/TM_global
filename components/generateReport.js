@@ -661,58 +661,41 @@ export default function GenerateReport({
     const { images, pdfs } = processedDocuments;
 
     return (
-        <div className="mt-6 border-t pt-6">
-            {/* Hidden file input for image/document capture */}
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                capture="environment"
-                onChange={handleImageCapture}
-                className="hidden"
-            />
+        <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] w-full mb-6">
 
-            <h2 className="text-lg font-bold mb-4 text-gray-900">Patient Report</h2>
-            <p className="text-sm text-gray-600 mb-2">
+
+            <h3 className="text-sm md:text-base font-bold text-gray-900 px-1 border-b border-gray-100 pb-2 md:pb-4 mb-4">Patient Report</h3>
+            <p className="text-sm text-gray-500 mb-6 leading-relaxed">
                 Generate a complete PDF report containing patient details, latest appointment, prescription, and all medical documents.
             </p>
             
             {totalDocuments > 0 && (
-                <div className="mb-4 p-3 bg-blue-50 rounded-lg">
-                    <p className="text-sm text-blue-800">
+                <div className="mb-6 p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl">
+                    <p className="text-sm text-emerald-800">
                         📊 <strong>Document Analysis:</strong> {images.length} images and {pdfs.length} PDF documents ready for report.
                     </p>
                     {images.length > 0 && (
-                        <p className="text-xs text-blue-600 mt-1">
+                        <p className="text-xs text-emerald-600 mt-2 font-medium">
                             • Images: {images.filter(d => d.orientation === 'vertical').length} portrait, {images.filter(d => d.orientation === 'horizontal').length} landscape
                         </p>
                     )}
                     {pdfs.length > 0 && (
-                        <p className="text-xs text-blue-600 mt-1">
+                        <p className="text-xs text-emerald-600 mt-1 font-medium">
                             • PDF documents will be included as downloadable links
                         </p>
                     )}
                 </div>
             )}
 
-            {/* Add Camera/Document Button */}
-            <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 mb-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
-            >
-                <Camera size={16} />
-                <FileText size={16} />
-                Capture Document (Photo or PDF)
-            </button>
+
 
             <button
                 type="button"
                 onClick={handleGenerateReport}
                 disabled={isLoading || !hospCode}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold hover:bg-teal-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md hover:bg-emerald-500 hover:shadow-lg transition-all active:scale-[0.98] disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed"
             >
-                {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : <Download size={16} />}
+                {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : <Download size={18} />}
                 {isGeneratingPdf ? 'Generating Report...' 
                  : isHospitalInfoLoading ? 'Loading Hospital Data...'
                  : isProcessingDocs ? 'Analyzing Documents...'

@@ -55,7 +55,7 @@ async function getCustomerHandler(req, { params, session }) {
 // Export the GET handler wrapped with the authentication middleware.
 // This ensures that only authenticated and authorized users can access this API endpoint.
 export const GET = withAuth(getCustomerHandler, {
-    allowedRoles: ['admin' , 'doctor' , 'technician'], // Admins can always view
+    allowedRoles: ['admin' , 'doctor' , 'technician', 'receptionist'], // Admins can always view
     checkOwnership: true,    // Patient or assigned doctor can view their own/their patient's data
     ownershipField: 'customerEmail', // The dynamic URL segment to check ownership against
 });
@@ -100,8 +100,8 @@ async function putCustomerHandler(req, { params, session }) {
             if (customer.email !== email && email) {
                 return NextResponse.json({ msg: 'Patients cannot change their primary email.' }, { status: 403 });
             }
-        } else if (session.user.role === 'doctor' && customer.patientDR === session.user.email) {
-            // Doctor can update more patient details (profile picture update not included here by default)
+        } else if (session.user.role === 'doctor' || session.user.role === 'receptionist' ) {
+            // Doctor/Receptionist can update more patient details
             customer.name = name;
             customer.phone = phone;
             customer.localaddress = localaddress;
@@ -110,6 +110,7 @@ async function putCustomerHandler(req, { params, session }) {
             customer.state = state;
             customer.allergy = allergy;
             customer.gender = gender;
+            if (profilePicture) customer.profilePicture = profilePicture;
             
             if (email && customer.email !== email) {
                 const existingCustomer = await Customers.findOne({ email: email, HospCode: HospCode });
@@ -153,7 +154,7 @@ async function putCustomerHandler(req, { params, session }) {
 
 // Export the PUT handler wrapped with the authentication middleware
 export const PUT = withAuth(putCustomerHandler, {
-    allowedRoles: ['patient', 'doctor', 'admin'], // Allowed roles
+    allowedRoles: ['patient', 'doctor', 'admin' ,'receptionist'], // Allowed roles
     checkOwnership: true,    // Checks if session user is the customer or assigned doctor
     ownershipField: 'customerEmail', // The dynamic URL segment to check ownership against
 });
@@ -181,7 +182,7 @@ async function deleteCustomerHandler(req, { params, session }) {
 
         // --- AUTHORIZATION FOR DELETE ---
         // Only an 'admin' role should be able to delete a customer.
-      if (session.user.role !== 'admin' && session.user.role !== 'doctor') {
+      if (session.user.role !== 'admin' && session.user.role !== 'doctor' && session.user.role !== 'receptionist') {
     return NextResponse.json({ msg: 'You do not have permission to delete customers.' }, { status: 403 });
 }
         // --- END AUTHORIZATION FOR DELETE ---
@@ -215,6 +216,6 @@ async function deleteCustomerHandler(req, { params, session }) {
 
 // Export the DELETE handler wrapped with the authentication middleware
 export const DELETE = withAuth(deleteCustomerHandler, {
-    allowedRoles: ['admin','doctor'], // Only 'admin' role is allowed to delete customers.
+    allowedRoles: ['admin','doctor','receptionist'], // Only 'admin' role is allowed to delete customers.
     checkOwnership: false,   // No ownership check needed for admin delete.
 });

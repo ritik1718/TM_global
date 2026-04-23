@@ -4,6 +4,7 @@ import { connectdb } from '@/database/db'; // Assuming this connects to MongoDB
 import Doctor from '@/models/doctors'; // Mongoose model for Doctors
 import Customers from '@/models/Customers'; // Mongoose model for Customers
 import { NextResponse } from 'next/server';
+import { withAuth } from '@/app/lib/authMiddleware';
 
 // Establish connection to the database
 connectdb();
@@ -19,7 +20,7 @@ connectdb();
  * @returns {NextResponse} A JSON response containing all filtered patient data,
  * or an error message.
  */
-export async function GET(req) {
+const getPatientsHandler = async (req) => {
   try {
     // Extract search parameters from the request URL
     const { searchParams } = new URL(req.url);
@@ -58,7 +59,7 @@ export async function GET(req) {
       HospCode: HospCode
     }).populate({
       path: 'customers',
-      select: '-invitations'
+      select: '-invitations -Prescription -prescriptionPDF -documents'
     });
 
     // Log the result of the initial fetch
@@ -98,4 +99,6 @@ export async function GET(req) {
       { status: 500 }
     );
   }
-}
+}
+
+export const GET = withAuth(getPatientsHandler, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician'] });
