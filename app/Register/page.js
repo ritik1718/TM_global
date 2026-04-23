@@ -1,5 +1,5 @@
 'use client';
-import { React, useEffect, useRef, useState } from 'react';
+import { React, useEffect, useRef, useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useForm } from "react-hook-form";
 import { useSession, signIn } from "next-auth/react";
@@ -428,4 +428,12 @@ function Registration() {
     );
 }
 
-export default Registration;
+function RegistrationPage() {
+    return (
+        <Suspense fallback={<Loader variant="fullpage" message="Preparing Registration..." />}>
+            <Registration />
+        </Suspense>
+    );
+}
+
+export default RegistrationPage;

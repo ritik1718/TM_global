@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import { Hospitals } from '@/models/HospForm';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req) {
     console.log('📍 /api/hospitals/all called');
     
