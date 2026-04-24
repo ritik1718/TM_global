@@ -78,13 +78,13 @@ const ALL_STORIES = [
     dotDone: 'bg-teal-300',
     scenes: [
       { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "We're a small clinic. Why should we choose this platform? We don't want to pay for expensive hospital software.", position: 'left' },
-      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Dr. Mehta, great news! We offer a completely FREE plan — 2 Doctors + 2 Technicians + 2 Receptionists + up to 100 patients. Zero cost to get started and organized! 🎁", position: 'right' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Dr. Mehta, great news! We offer a completely FREE plan — 2 Doctors + 2 Technicians + 2 Receptionists + 2 Pharmacists + up to 100 patients. Zero cost to get started and organized! 🎁", position: 'right' },
       { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "That's generous! But how does it help us manage day-to-day operations?", position: 'left' },
       { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Everything becomes seamless — patient data is organized automatically, you can give patients accurate appointment times, and all records are saved digitally. Reschedule any appointment from anywhere, anytime. 📅", position: 'right' },
       { role: 'Doctor', avatar: '👨‍⚕️', name: 'Dr. Patel', text: "As a doctor, can I see what's happening across the entire hospital?", position: 'left' },
       { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Hospital owners get a single powerful dashboard showing every activity. Data is visualized by week or month — helping management make better, faster decisions. 📊", position: 'right' },
       { role: 'Hospital Owner', avatar: '🏛️', name: 'Dr. Mehta', text: "Can I control what each staff member sees and does?", position: 'left' },
-      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Absolutely! Admins add doctors, technicians & receptionists. Each role has its own dedicated portal — they only see and do what's relevant to their job. No unauthorized data access. 🔐", position: 'right' },
+      { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Absolutely! Admins add doctors, technicians, pharmacists & receptionists. Each role has its own dedicated portal — they only see and do what's relevant to their job. No unauthorized data access. 🔐", position: 'right' },
       { role: 'Doctor', avatar: '👨‍⚕️', name: 'Dr. Patel', text: "What if a patient needs care from multiple doctors simultaneously?", position: 'left' },
       { role: 'Guide', avatar: '👩‍💼', name: 'Your Guide', text: "Doctors can use the Collaborator feature! Invite other specialists to co-manage a patient's case. Multiple doctors, one shared view, better outcomes for your patient. 🤝", position: 'right' }
     ]

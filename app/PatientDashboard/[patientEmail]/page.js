@@ -171,7 +171,7 @@ const Dashboard = () => {
     // Authorization useEffect
     useEffect(() => {
         if (status === 'loading' || !Pemail || hospCodeLoading) return;
-        const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician' || session?.user?.role === 'receptionist';
+        const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician' || session?.user?.role === 'receptionist' || session?.user?.role === 'pharmacist';
         if (status === 'unauthenticated' || !isAuthorized) {
             router.push('/');
             return;
@@ -253,7 +253,7 @@ const Dashboard = () => {
         return null; // Will redirect via useEffect
     }
     
-    const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician' || session?.user?.role === 'receptionist';
+    const isAuthorized = session?.user?.role === 'admin' || session?.user?.role === 'doctor' || session?.user?.role === 'technician' || session?.user?.role === 'receptionist' || session?.user?.role === 'pharmacist';
     if (status === "authenticated" && isAuthorized) {
         const latestPrescriptionPdf = patientInfo.prescriptionPDF?.length > 0 ? patientInfo.prescriptionPDF.at(-1) : null;
         const actionHandlers = { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate };
@@ -382,7 +382,7 @@ const Dashboard = () => {
                                  </div>
                              )}
                              
-                             {session?.user?.role !== 'technician' && (
+                             {session?.user?.role !== 'technician' && session?.user?.role !== 'pharmacist' && (
                                  <>
                                      <AppointmentStatus status={patientInfo.appointmentStatus} />
                                      <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
@@ -395,7 +395,7 @@ const Dashboard = () => {
                          </div>
                     )}
 
-                    {session?.user?.role !== 'receptionist' && !patientInfo.notRegistered && (
+                    {session?.user?.role !== 'receptionist' && session?.user?.role !== 'pharmacist' && !patientInfo.notRegistered && (
                         <div>
                             <DocumentUploader 
                                 patientEmail={Pemail}
@@ -406,7 +406,7 @@ const Dashboard = () => {
                         </div>
                     )}
 
-                    {session?.user?.role !== 'technician' && !patientInfo.notRegistered && (
+                    {session?.user?.role !== 'technician' && session?.user?.role !== 'pharmacist' && !patientInfo.notRegistered && (
                         <div className="mb-6">
                             <GenerateReport patientInfo={patientInfo} isProcessing={false} />
                         </div>

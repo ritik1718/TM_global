@@ -44,5 +44,5 @@ const handler = async (req, context) => {
 
 // Apply the roles you requested
 export const GET = withAuth(handler, {
-    allowedRoles: ['admin', 'technician', 'receptionist']
+    allowedRoles: ['admin', 'technician', 'receptionist','pharmacist']
 });

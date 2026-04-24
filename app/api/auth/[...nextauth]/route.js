@@ -8,6 +8,7 @@ import { Customers } from '@/models/Customers';
 import HospitalData from '@/models/HospitalData';
 import Technician from '@/models/technician';
 import Receptionist from '@/models/receptionist';
+import Pharmacist from '@/models/pharmacist';
 
 export const authOptions = {
   providers: [
@@ -182,12 +183,13 @@ async function findUserHospitals(email) {
   const hospitals = new Set();
   
   try {
-    const [adminHospitals, doctors, patients, technicians, receptionists] = await Promise.all([
+    const [adminHospitals, doctors, patients, technicians, receptionists, pharmacists] = await Promise.all([
       Hospitals.find({ email }).select('HospCode'),
       Doctor.find({ email }).select('HospCode'),
       Customers.find({ email }).select('HospCode'),
       Technician.find({ email }).select('HospCode'),
-      Receptionist.find({ email }).select('HospCode')
+      Receptionist.find({ email }).select('HospCode'),
+      Pharmacist.find({ email }).select('HospCode')
     ]);
     
     adminHospitals.forEach(h => hospitals.add(h.HospCode));
@@ -195,6 +197,7 @@ async function findUserHospitals(email) {
     patients.forEach(p => p.HospCode && hospitals.add(p.HospCode));
     technicians.forEach(t => t.HospCode && hospitals.add(t.HospCode));
     receptionists.forEach(r => r.HospCode && hospitals.add(r.HospCode));
+    pharmacists.forEach(ph => ph.HospCode && hospitals.add(ph.HospCode));
     
     const hospitalArray = Array.from(hospitals);
     console.log(`findUserHospitals: Found ${hospitalArray.length} hospital(s)`);
@@ -245,6 +248,13 @@ async function determineUserRole(email, hospCode) {
     if (isReceptionist) {
       console.log(`determineUserRole: RECEPTIONIST`);
       return 'receptionist';
+    }
+
+    // Check Pharmacist
+    const isPharmacist = await Pharmacist.findOne({ HospCode: hospCode, email });
+    if (isPharmacist) {
+      console.log(`determineUserRole: PHARMACIST`);
+      return 'pharmacist';
     }
 
     // Check Patient

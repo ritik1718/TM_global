@@ -17,7 +17,7 @@ const PatientQrCodes = () => {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
 
-  const allowedRoles = ['admin', 'doctor', 'technician', 'receptionist'];
+  const allowedRoles = ['admin', 'doctor', 'technician', 'receptionist', 'pharmacist'];
 
   // Generate dynamic paths with hospCode embedded
   const getRolePaths = () => [

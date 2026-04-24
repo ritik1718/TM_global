@@ -96,6 +96,19 @@ function Navbar() {
             roleLabel: "Receptionist Portal"
         };
 
+        const pharmacistConfig = {
+            links: [
+                { href: '/Services', label: 'Hospital Services' },
+                { href: `/pharmacist/${hospCode}`, label: 'Pharmacist Dashboard' },
+                { href: '/hospitals', label: 'Set-Hospital' }
+            ],
+            theme: {
+                primary: 'bg-violet-600', hover: 'hover:bg-violet-800', text: 'text-violet-600',
+                hoverText: 'hover:text-violet-800', ring: 'ring-violet-600', border: 'border-violet-600',
+            },
+            roleLabel: "Pharmacist Portal"
+        };
+
         const adminConfig = {
             links: [
                 { href: '/qr-codes', label: 'QR codes' },
@@ -111,7 +124,7 @@ function Navbar() {
             roleLabel: "Admin Panel"
         };
 
-        return { guestConfig, patientConfig, doctorConfig, technicianConfig, receptionistConfig, adminConfig };
+        return { guestConfig, patientConfig, doctorConfig, technicianConfig, receptionistConfig, adminConfig, pharmacistConfig };
     }, [hospCode]);
 
     // ✅ Updated: Fetch hospital info when hospCode changes
@@ -166,6 +179,7 @@ function Navbar() {
         if (role === 'doctor') return configs.doctorConfig;
         if (role === 'technician') return configs.technicianConfig;
         if (role === 'receptionist') return configs.receptionistConfig;
+        if (role === 'pharmacist') return configs.pharmacistConfig;
         if (session) return configs.patientConfig;
         return configs.guestConfig;
     }, [session, configs]);

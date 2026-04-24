@@ -14,6 +14,7 @@ export default function StaffManagementPage() {
   const [activeTab, setActiveTab] = useState('technicians'); // 'technicians' or 'receptionists'
   const [technicians, setTechnicians] = useState([]);
   const [receptionists, setReceptionists] = useState([]);
+  const [pharmacists, setPharmacists] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -65,9 +66,10 @@ export default function StaffManagementPage() {
     const fetchAllStaff = async () => {
       setIsLoading(true);
       try {
-        const [techRes, recepRes] = await Promise.all([
+        const [techRes, recepRes, pharmRes] = await Promise.all([
           fetch(`/api/all-technicians/${hospCode}`),
-          fetch(`/api/receptionists/${hospCode}`) 
+          fetch(`/api/receptionists/${hospCode}`),
+          fetch(`/api/all-pharmacists/${hospCode}`)
         ]);
 
         // Handle Technician Response
@@ -84,8 +86,16 @@ export default function StaffManagementPage() {
         }
         const recepData = await recepRes.json();
 
+        // Handle Pharmacist Response
+        if (!pharmRes.ok) {
+          const err = await pharmRes.json();
+          throw new Error(err.message || 'Failed to fetch pharmacists');
+        }
+        const pharmData = await pharmRes.json();
+
         setTechnicians(techData); 
         setReceptionists(recepData.data || []); 
+        setPharmacists(pharmData);
 
         setError(null);
       } catch (err) {
@@ -129,6 +139,24 @@ export default function StaffManagementPage() {
       if (!response.ok) throw new Error(result.message || 'Failed to delete');
 
       setTechnicians((prev) => prev.filter((t) => t.email !== email));
+    } catch (err) {
+      alert(`Error: ${err.message}`);
+    }
+  };
+
+  // Delete Pharmacist
+  const handleDeletePharmacist = async (email) => {
+    if (!window.confirm(`Are you sure you want to delete pharmacist: ${email}?`)) return;
+
+    try {
+      const response = await fetch(`/api/edit-pharmacist/${hospCode}/${email}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (!response.ok) throw new Error(result.message || 'Failed to delete');
+
+      setPharmacists((prev) => prev.filter((p) => p.email !== email));
     } catch (err) {
       alert(`Error: ${err.message}`);
     }
@@ -238,6 +266,8 @@ export default function StaffManagementPage() {
               <Link
                 href={type === 'technicians' 
                   ? `/edit-technician/${person.email}` 
+                  : type === 'pharmacists'
+                  ? `/edit-pharmacist/${person.email}`
                   : `/receptionist/edit/${person._id || person.id}`} 
                 className="flex items-center justify-center gap-2 flex-1 py-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors mr-2"
               >
@@ -247,6 +277,8 @@ export default function StaffManagementPage() {
                 onClick={() => {
                   if (type === 'technicians') {
                     handleDeleteTechnician(person.email);
+                  } else if (type === 'pharmacists') {
+                    handleDeletePharmacist(person.email);
                   } else {
                     handleDeleteReceptionist(
                       person._id || person.id, 
@@ -286,7 +318,7 @@ export default function StaffManagementPage() {
           {/* Admin Header */}
           <div className="mb-6 md:mb-8 border-b border-gray-100 pb-4">
             <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Manage Staff</h1>
-            <p className="text-sm text-gray-500 mt-1">Manage technicians and receptionists for your hospital.</p>
+            <p className="text-sm text-gray-500 mt-1">Manage technicians, pharmacists, and receptionists for your hospital.</p>
           </div>
 
           <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-8 gap-6">
@@ -314,6 +346,17 @@ export default function StaffManagementPage() {
                 <FiUser className="mr-2 h-4 w-4" />
                 Receptionists
               </button>
+              <button
+                className={`flex-1 md:flex-none flex items-center justify-center py-2.5 px-6 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === 'pharmacists'
+                    ? 'bg-white text-[#019863] shadow-sm ring-1 ring-gray-200/50'
+                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
+                }`}
+                onClick={() => setActiveTab('pharmacists')}
+              >
+                <FiBriefcase className="mr-2 h-4 w-4" />
+                Pharmacists
+              </button>
             </div>
             
             {/* Add Buttons */}
@@ -335,6 +378,14 @@ export default function StaffManagementPage() {
               </Link>
 
               <Link 
+                href="/add-pharmacist" 
+                className="flex items-center justify-center bg-indigo-600 text-white px-4 py-2.5 rounded-xl hover:bg-indigo-700 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <FiPlus className="mr-1.5 flex-shrink-0 h-4 w-4"/> 
+                <span>Add Pharm</span>
+              </Link>
+
+              <Link 
                 href={`/technician/${hospCode}`} 
                 className="flex items-center justify-center bg-white text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
               >
@@ -347,6 +398,13 @@ export default function StaffManagementPage() {
               >
                 <span>Recep Portal</span>
               </Link>
+
+              <Link 
+                href={`/pharmacist/${hospCode}`} 
+                className="flex items-center justify-center bg-white text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-all shadow-sm hover:shadow active:scale-[0.98] font-semibold text-xs md:text-sm"
+              >
+                <span>Pharm Portal</span>
+              </Link>
             </div>
           </div>
 
@@ -358,6 +416,8 @@ export default function StaffManagementPage() {
             {!isLoading && !error && (
               activeTab === 'technicians' 
                 ? renderCards(technicians, 'technicians')
+                : activeTab === 'pharmacists'
+                ? renderCards(pharmacists, 'pharmacists')
                 : renderCards(receptionists, 'receptionists')
             )}
           </div>

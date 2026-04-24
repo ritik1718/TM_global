@@ -17,6 +17,7 @@ const HospitalDataSchema = new Schema({
     prescriptions: [{ type: Schema.Types.ObjectId, ref: 'Prescription' }], // 👈 References to prescriptions
     technicians: [{ type: Schema.Types.ObjectId, ref: 'Technician' }], // 👈 References to technician
     receptionists: [{ type: Schema.Types.ObjectId, ref: 'Receptionist' }],
+    pharmacists: [{ type: Schema.Types.ObjectId, ref: 'Pharmacist' }], // 👈 References to pharmacist
 
     createdAt: {
         type: Date,

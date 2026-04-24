@@ -56,7 +56,7 @@ export const withAuth = (handler, options = {}) => {
     }
 
     // Await context.params to ensure it's resolved before accessing properties
-    const params = await context.params; 
+    const params = context?.params ? await context.params : {}; 
     console.log("AuthMiddleware: Route params:", params);
 
     // --- 2. HANDLE GUEST ACCESS (if allowed) ---
@@ -220,10 +220,10 @@ export const withAuth = (handler, options = {}) => {
           );
         }
       }
-      // Admin override: Admins can access anything if not already authorized by role
-      else if (userRole === 'admin') {
+      // Staff override: Admins, technicians, receptionists, and pharmacists can access anything in their hospital context
+      else if (['admin', 'technician', 'receptionist', 'pharmacist'].includes(userRole)) {
         authorized = true;
-        console.log("AuthMiddleware: User is admin, ownership check bypassed.");
+        console.log(`AuthMiddleware: User is ${userRole}, ownership check bypassed.`);
       }
       console.log(`AuthMiddleware: Ownership-based authorization result: ${authorized}`);
     }
