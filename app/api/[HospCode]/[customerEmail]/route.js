@@ -12,7 +12,8 @@ import { withAuth } from '@/app/lib/authMiddleware'; // Adjust path to your auth
 // --- GET a single customer by email ---
 async function getCustomerHandler(req, { params, session }) {
     // `session` is provided by `withAuth`, ensuring the user is logged in and authorized.
-    const { HospCode, customerEmail } = params;
+    const { HospCode } = params;
+    const customerEmail = decodeURIComponent(params.customerEmail);
 
     try {
         const hospital = await HospitalData.findOne({ HospCode }).populate({
@@ -63,7 +64,8 @@ export const GET = withAuth(getCustomerHandler, {
 
 // --- UPDATE a customer's details by email ---
 async function putCustomerHandler(req, { params, session }) {
-    const { HospCode, customerEmail } = params;
+    const { HospCode } = params;
+    const customerEmail = decodeURIComponent(params.customerEmail);
     // MODIFIED: Added 'profilePicture' to the destructuring
     const { name, email, phone, localaddress, dob, city, state, allergy, gender, profilePicture } = await req.json();
 
@@ -162,7 +164,8 @@ export const PUT = withAuth(putCustomerHandler, {
 
 // --- DELETE a customer by email ---
 async function deleteCustomerHandler(req, { params, session }) {
-    const { HospCode, customerEmail } = params;
+    const { HospCode } = params;
+    const customerEmail = decodeURIComponent(params.customerEmail);
 
     try {
         const hospital = await HospitalData.findOne({ HospCode }).populate('customers');

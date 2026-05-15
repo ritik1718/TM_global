@@ -152,18 +152,18 @@ export const withAuth = (handler, options = {}) => {
 
       // Prioritize explicit ownershipField from options
       if (options.ownershipField && params[options.ownershipField]) {
-        targetIdentifier = params[options.ownershipField];
+        targetIdentifier = decodeURIComponent(params[options.ownershipField]);
         console.log(`AuthMiddleware: Target identifier from explicit ownershipField '${options.ownershipField}': ${targetIdentifier}`);
       } else {
         // Try common parameter names for patient email if ownershipField is not specified
         if (params.email) {
-          targetIdentifier = params.email;
+          targetIdentifier = decodeURIComponent(params.email);
           console.log(`AuthMiddleware: Target identifier from 'email' param: ${targetIdentifier}`);
         } else if (params.Pemail) {
-          targetIdentifier = params.Pemail;
+          targetIdentifier = decodeURIComponent(params.Pemail);
           console.log(`AuthMiddleware: Target identifier from 'Pemail' param: ${targetIdentifier}`);
         } else if (params.PatientEmail) {
-          targetIdentifier = params.PatientEmail;
+          targetIdentifier = decodeURIComponent(params.PatientEmail);
           console.log(`AuthMiddleware: Target identifier from 'PatientEmail' param: ${targetIdentifier}`);
         }
       }

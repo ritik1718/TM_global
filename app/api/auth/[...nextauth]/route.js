@@ -183,21 +183,27 @@ async function findUserHospitals(email) {
   const hospitals = new Set();
   
   try {
-    const [adminHospitals, doctors, patients, technicians, receptionists, pharmacists] = await Promise.all([
+    const [adminHospitals, doctors, technicians, receptionists, pharmacists, allHospitals] = await Promise.all([
       Hospitals.find({ email }).select('HospCode'),
       Doctor.find({ email }).select('HospCode'),
-      Customers.find({ email }).select('HospCode'),
       Technician.find({ email }).select('HospCode'),
       Receptionist.find({ email }).select('HospCode'),
-      Pharmacist.find({ email }).select('HospCode')
+      Pharmacist.find({ email }).select('HospCode'),
+      HospitalData.find().populate({ path: 'customers', match: { email } })
     ]);
     
     adminHospitals.forEach(h => hospitals.add(h.HospCode));
     doctors.forEach(d => d.HospCode && hospitals.add(d.HospCode));
-    patients.forEach(p => p.HospCode && hospitals.add(p.HospCode));
     technicians.forEach(t => t.HospCode && hospitals.add(t.HospCode));
     receptionists.forEach(r => r.HospCode && hospitals.add(r.HospCode));
     pharmacists.forEach(ph => ph.HospCode && hospitals.add(ph.HospCode));
+    
+    // Add hospitals where the user is a patient
+    allHospitals.forEach(h => {
+      if (h.customers && h.customers.length > 0 && h.HospCode) {
+        hospitals.add(h.HospCode);
+      }
+    });
     
     const hospitalArray = Array.from(hospitals);
     console.log(`findUserHospitals: Found ${hospitalArray.length} hospital(s)`);
@@ -258,10 +264,13 @@ async function determineUserRole(email, hospCode) {
     }
 
     // Check Patient
-    const isPatient = await Customers.findOne({ HospCode: hospCode, email });
-    if (isPatient) {
-      console.log(`determineUserRole: PATIENT`);
-      return 'patient';
+    const hospitalForPatient = await HospitalData.findOne({ HospCode: hospCode }).populate('customers');
+    if (hospitalForPatient?.customers) {
+      const isPatient = hospitalForPatient.customers.find(cust => cust.email === email);
+      if (isPatient) {
+        console.log(`determineUserRole: PATIENT`);
+        return 'patient';
+      }
     }
 
     console.log(`determineUserRole: GUEST (not found)`);
