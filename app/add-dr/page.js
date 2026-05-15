@@ -72,7 +72,27 @@ const DoctorForm = () => {
     const [submitLoading, setSubmitLoading] = useState(false);
 
     const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const timeSlots = ['09:00-11:00', '11:00-13:00', '14:00-16:00', '16:00-18:00'];
+
+    // Time slot state
+    const [startTime, setStartTime] = useState('');
+    const [endTime, setEndTime] = useState('');
+
+    const handleAddTimeSlot = () => {
+        if (startTime && endTime) {
+            const newSlot = `${startTime}-${endTime}`;
+            const currentSlots = watch('availability.timeSlots') || [];
+            if (!currentSlots.includes(newSlot)) {
+                setValue('availability.timeSlots', [...currentSlots, newSlot], { shouldValidate: true });
+            }
+            setStartTime('');
+            setEndTime('');
+        }
+    };
+
+    const handleRemoveTimeSlot = (slotToRemove) => {
+        const currentSlots = watch('availability.timeSlots') || [];
+        setValue('availability.timeSlots', currentSlots.filter(slot => slot !== slotToRemove), { shouldValidate: true });
+    };
 
     const handleImageChange = (e) => {
         const file = e.target.files[0];
@@ -395,24 +415,48 @@ const DoctorForm = () => {
 
                                     <div>
                                         <label className="block text-sm font-semibold text-gray-700 mb-3">Time Slots</label>
-                                        <div className="flex flex-wrap gap-3">
-                                            {timeSlots.map((slot) => {
-                                                const isChecked = watch('availability.timeSlots')?.includes(slot);
-                                                return (
-                                                    <label key={slot} className={`flex items-center px-4 py-2.5 rounded-xl border cursor-pointer transition-all ${
-                                                        isChecked ? 'bg-emerald-50 border-[#019863] shadow-sm ring-1 ring-[#019863]' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-[#019863]'
-                                                    }`}>
-                                                        <input
-                                                            type="checkbox"
-                                                            value={slot}
-                                                            checked={isChecked}
-                                                            onChange={() => handleCheckboxChange(slot, 'timeSlots')}
-                                                            className="hidden"
-                                                        />
-                                                        <span className={`text-sm font-semibold tracking-wide ${isChecked ? 'text-[#019863]' : 'text-gray-700'}`}>{slot}</span>
-                                                    </label>
-                                                )
-                                            })}
+                                        <div className="flex flex-col gap-4">
+                                            <div className="flex gap-3 items-center">
+                                                <div className="flex-1">
+                                                    <input
+                                                        type="time"
+                                                        value={startTime}
+                                                        onChange={(e) => setStartTime(e.target.value)}
+                                                        className={inputClasses}
+                                                    />
+                                                </div>
+                                                <span className="text-gray-500 font-medium">to</span>
+                                                <div className="flex-1">
+                                                    <input
+                                                        type="time"
+                                                        value={endTime}
+                                                        onChange={(e) => setEndTime(e.target.value)}
+                                                        className={inputClasses}
+                                                    />
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleAddTimeSlot}
+                                                    className="px-6 py-3.5 bg-emerald-50 text-[#019863] font-bold rounded-xl hover:bg-emerald-100 transition-colors border border-emerald-200"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                            
+                                            <div className="flex flex-wrap gap-3">
+                                                {(watch('availability.timeSlots') || []).map((slot) => (
+                                                    <div key={slot} className="flex items-center gap-2 px-4 py-2.5 bg-emerald-50 border border-[#019863] rounded-xl shadow-sm ring-1 ring-[#019863]">
+                                                        <span className="text-sm font-semibold tracking-wide text-[#019863]">{slot}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveTimeSlot(slot)}
+                                                            className="text-emerald-600 hover:text-emerald-800 focus:outline-none flex items-center justify-center"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
                                         {errors.availability?.timeSlots && <p className="text-red-500 text-xs mt-1 pl-1">{errors.availability.timeSlots.message}</p>}
                                     </div>

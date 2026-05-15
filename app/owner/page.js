@@ -45,6 +45,7 @@ const PatientList = ({ auth }) => {
     const [drName, setDrName] = useState('');
     const [hideCanceled, setHideCanceled] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('All');
 
     // Smart Scheduler state
     const [showScheduler, setShowScheduler] = useState(false);
@@ -470,10 +471,11 @@ const PatientList = ({ auth }) => {
 
     // Filter and sort patients
     const sortedPatients = useMemo(() => {
-        const filtered = patients.filter((p) =>
-            p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            p.email.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+        const filtered = patients.filter((p) => {
+            const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.email.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesStatus = statusFilter === 'All' || p.appointmentStatus === statusFilter;
+            return matchesSearch && matchesStatus;
+        });
         
         const today = moment().startOf('day');
         const tomorrow = moment().add(1, 'days').startOf('day');
@@ -586,11 +588,20 @@ const PatientList = ({ auth }) => {
 
                         {/* Top Right Actions (Prescription, Edit) */}
                         <div className="flex flex-row flex-nowrap lg:flex-wrap gap-2 w-full xl:w-auto mt-2 xl:mt-0 flex-shrink-0 justify-start xl:justify-end">
-                            <Link href={`/prescription/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
-                                <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
+                            {appointmentStatus === 'Approved' ? (
+                                <Link href={`/prescription/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
+                                    <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
+                                        <Pill size={14} /> <span>Prescription</span>
+                                    </button>
+                                </Link>
+                            ) : (
+                                <button 
+                                    onClick={() => toast.error('Please approve the patient first before giving a prescription.')}
+                                    className="flex-1 xl:flex-none w-full xl:w-auto inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-red-400 hover:bg-red-50 hover:text-red-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9"
+                                >
                                     <Pill size={14} /> <span>Prescription</span>
                                 </button>
-                            </Link>
+                            )}
                             <Link href={`/editCustByDoct/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
                                 <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
                                     <Edit size={14} /> <span>Edit</span>
@@ -995,7 +1006,7 @@ const PatientList = ({ auth }) => {
                     </div>
                 </div>
 
-                <div className="relative">
+                <div className="relative mb-6">
                     <input
                         type="text"
                         placeholder="Search patients by name or email..."
@@ -1003,6 +1014,29 @@ const PatientList = ({ auth }) => {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
+                </div>
+
+                {/* Status Navigation Filter */}
+                <div className="flex overflow-x-auto hide-scrollbar gap-3 pb-2 pt-1">
+                    {[
+                        { label: 'All', value: 'All' },
+                        { label: 'Approved', value: 'Approved' },
+                        { label: 'Not Approved', value: 'Not Approved' },
+                        { label: 'All Done', value: 'ALLDONE' },
+                        { label: 'Canceled', value: 'CANCELED' }
+                    ].map((status) => (
+                        <button
+                            key={status.value}
+                            onClick={() => setStatusFilter(status.value)}
+                            className={`flex items-center justify-center whitespace-nowrap px-5 py-2.5 rounded-full text-[13px] sm:text-sm font-bold border transition-all ${
+                                statusFilter === status.value
+                                    ? 'bg-[#019863] text-white border-[#019863] shadow-md'
+                                    : 'bg-white text-gray-600 border-gray-200 hover:border-[#019863] hover:text-[#019863] hover:bg-emerald-50'
+                            }`}
+                        >
+                            {status.label}
+                        </button>
+                    ))}
                 </div>
             </div>
 

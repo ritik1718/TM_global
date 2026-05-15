@@ -387,11 +387,20 @@ const sendCalendarInvite = async (patientEmail) => {
                                 <Monitor size={18} /> Patient
                             </button>
                         </Link>
-                        <Link href={`/prescription/${encodeURIComponent(email)}`} className="w-full md:w-auto">
-                            <button className="w-full md:w-auto flex items-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-200">
+                        {appointmentStatus === 'Approved' ? (
+                            <Link href={`/prescription/${encodeURIComponent(email)}`} className="w-full md:w-auto">
+                                <button className="w-full md:w-auto flex items-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 transition-colors duration-200">
+                                    <Pill size={18} /> <span className="hidden md:inline">Prescription</span>
+                                </button>
+                            </Link>
+                        ) : (
+                            <button 
+                                onClick={() => toast.error('Please approve the patient first before giving a prescription.')}
+                                className="w-full md:w-auto flex items-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-red-50 hover:text-red-600 transition-colors duration-200"
+                            >
                                 <Pill size={18} /> <span className="hidden md:inline">Prescription</span>
                             </button>
-                        </Link>
+                        )}
                         <Link href={`/editCustomer/${encodeURIComponent(email)}`} className="w-full md:w-auto">
                             <button className="w-full md:w-auto flex items-center justify-center gap-2 px-3 py-1 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 focus:ring-2 focus:ring-gray-300 transition-colors duration-200">
                                 <Edit size={18} /> <span className="hidden md:inline">Edit</span>

@@ -7,6 +7,7 @@ import { Calendar, Printer, Search, Plus, X, Save, Send, Eye, Download, AlertCir
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
 import { pdf } from '@react-pdf/renderer';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
 
 // --- Age Calculation Helper Function ---
 const calculateAge = (dob) => {
@@ -183,7 +184,7 @@ const DebugPdfPreviewModal = ({ pdfUrl, onClose, isGenerating }) => (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-2 sm:p-4">
         <div className="bg-white rounded-lg shadow-xl p-2 sm:p-4 max-w-4xl w-full h-[90vh] sm:h-5/6 flex flex-col">
             <div className="flex justify-between items-center mb-3 pb-3 border-b"><h3 className="text-lg sm:text-xl font-semibold text-gray-800">PDF Preview</h3><button onClick={onClose} className="text-gray-500 hover:text-gray-800 transition-colors"><X size={24} /></button></div>
-            <div className="flex-grow bg-gray-200">{isGenerating ? <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500"></div><span className="ml-3 text-gray-600">Generating Preview...</span></div> : pdfUrl ? <iframe src={pdfUrl} title="PDF Preview" className="w-full h-full border-0"/> : <div className="flex items-center justify-center h-full text-red-600 p-4 text-center">Could not generate PDF preview.</div>}</div>
+            <div className="flex-grow bg-gray-200">{isGenerating ? <div className="flex items-center justify-center h-full"><Loader variant="inline" message="Generating Preview..." /></div> : pdfUrl ? <iframe src={pdfUrl} title="PDF Preview" className="w-full h-full border-0"/> : <div className="flex items-center justify-center h-full text-red-600 p-4 text-center">Could not generate PDF preview.</div>}</div>
         </div>
     </div>
 );
@@ -196,7 +197,6 @@ export default function PrescriptionSystem({ params }) {
     const { hospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
     const [authLoading, setAuthLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('new');
     const [error, setError] = useState(null);
     const [loadingMessage, setLoadingMessage] = useState('');
     const [hospital, setHospital] = useState(null);
@@ -277,7 +277,7 @@ export default function PrescriptionSystem({ params }) {
     }, [status, session, patientEmail, authLoading, hospCode]);
 
     if (status === "loading" || authLoading || hospCodeLoading) {
-        return <div className="flex items-center justify-center h-screen"><div className="text-center"><svg className="animate-spin h-12 w-12 text-green-500 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><p className="text-green-500 font-semibold text-lg">Loading...</p><p className="text-gray-600 text-sm mt-2">Please wait</p></div></div>;
+        return <Loader variant="fullpage" message="Loading..." submessage="Please wait" />;
     }
 
     if (!hospCode) {
@@ -285,25 +285,21 @@ export default function PrescriptionSystem({ params }) {
     }
 
     if (loadingMessage) {
-        return <div className="flex items-center justify-center h-screen"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div><span className="ml-4 text-gray-700">{loadingMessage}</span></div>;
+        return <Loader variant="fullpage" message={loadingMessage} submessage="" />;
     }
 
     if (status === "unauthenticated") {
-        return <div className="flex items-center justify-center h-screen bg-gray-100"><div className="bg-white p-8 rounded-lg shadow-md max-w-md w-full text-center"><h2 className="text-2xl font-bold mb-4">Authentication Required</h2><p className="text-gray-600 mb-6">Please sign in to continue.</p><button className="bg-blue-600 text-white px-6 py-2 rounded-md">Sign In</button></div></div>;
+        return <div className="flex items-center justify-center h-screen bg-gray-100"><div className="bg-white p-8 rounded-lg shadow-md max-w-md w-full text-center"><h2 className="text-2xl font-bold mb-4">Authentication Required</h2><p className="text-gray-600 mb-6">Please sign in to continue.</p><button className="bg-[#019863] text-white px-6 py-2 rounded-md">Sign In</button></div></div>;
     }
 
     return (
         <div className="flex flex-col min-h-screen bg-gray-50">
-            <main className="flex-grow container mx-auto px-2 sm:px-4 py-4 sm:py-8">
-                {error && <ErrorDisplay message={error} />}
-                <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-                    <div className="flex border-b overflow-x-auto whitespace-nowrap">
-                        {['new', 'history', 'templates'].map(tab => (<button key={tab} className={`px-4 sm:px-6 py-3 font-medium capitalize transition-colors text-sm sm:text-base ${activeTab === tab ? 'text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-green-600'}`} onClick={() => setActiveTab(tab)}>{tab === 'new' ? 'New Prescription' : `${tab}s`}</button>))}
-                    </div>
-                    <div className="p-4 md:p-6">
-                        {activeTab === 'new' && <NewPrescriptionTab patientData={patientData} doctor={doctor} hospital={hospital} allMedications={medications} setIssuedPrescriptions={setIssuedPrescriptions} patientEmail={patientEmail} hospCode={hospCode} />}
-                        {activeTab === 'history' && <PrescriptionHistoryTab issuedPrescriptions={issuedPrescriptions} />}
-                        {activeTab === 'templates' && <TemplatesTab />}
+            <main className="flex-grow container mx-auto px-0 sm:px-4 py-0 sm:py-8 max-w-5xl">
+                {error && <div className="px-4 mt-4"><ErrorDisplay message={error} /></div>}
+                <div className="bg-white sm:rounded-2xl shadow-sm sm:border border-gray-100 overflow-hidden min-h-screen sm:min-h-0">
+                    <div className="p-4 md:p-6 bg-gray-50/30">
+                        <h1 className="text-xl font-bold text-gray-800 mb-6 px-1">New Prescription</h1>
+                        <NewPrescriptionTab patientData={patientData} doctor={doctor} hospital={hospital} allMedications={medications} setIssuedPrescriptions={setIssuedPrescriptions} patientEmail={patientEmail} hospCode={hospCode} />
                     </div>
                 </div>
             </main>
@@ -452,95 +448,119 @@ function NewPrescriptionTab({ patientData, doctor, hospital, allMedications, set
         <div>
             {showPdfModal && <PdfPreviewModal currentPrescription={currentPrescription} onClose={() => setShowPdfModal(false)} onView={handleAccessPdf} onDownload={handleAccessPdf} />}
             {showDebugModal && <DebugPdfPreviewModal pdfUrl={previewPdfUrl} onClose={handleClosePreview} isGenerating={isPreviewing} />}
-            <div className="bg-gray-50 p-4 rounded-lg mb-6">
-                <h2 className="text-lg font-semibold mb-3 text-gray-700">Add Medication</h2>
+            <div className="bg-white border border-gray-200 p-4 sm:p-5 rounded-xl mb-6 shadow-sm relative">
+                <h2 className="text-sm font-bold uppercase tracking-wider mb-3 text-gray-500">Add Medication</h2>
                 <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                    <input type="text" placeholder="Search for medications..." className="w-full pl-10 pr-4 py-2 border rounded-md focus:ring-2 focus:ring-green-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+                    <input type="text" placeholder="Search for medicines..." className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent transition-all outline-none text-sm font-medium text-gray-700" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                 </div>
-                {searchTerm && <div className="bg-white border rounded-md shadow-sm mt-2 max-h-48 overflow-y-auto">{filteredMeds.length > 0 ? filteredMeds.map(med => <div key={med.id} onClick={() => addMedication(med)} className="p-3 hover:bg-green-50 flex justify-between items-center cursor-pointer border-b last:border-b-0"><div><p className="font-medium text-gray-800">{med.name}</p><p className="text-sm text-gray-500">{med.form} • {med.dosages.join(', ')}</p></div><Plus size={20} className="text-green-600" /></div>) : <div className="p-3 text-center text-gray-500">No medications found.</div>}</div>}
-            </div>
-            <div className="overflow-x-auto bg-white border rounded-md mb-6">
-                <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50"><tr>{['Medication', 'Dosage', 'Frequency', 'Duration', 'Instructions', ''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>)}</tr></thead>
-                    <tbody className="bg-white divide-y divide-gray-200 text-sm">
-                        {selectedMeds.length > 0 ? selectedMeds.map(med => (
-                            <tr key={med.id}>
-                                <td className="px-4 py-3 whitespace-nowrap"><p className="font-medium text-gray-900">{med.name}</p><p className="text-xs text-gray-500">{med.form}</p></td>
-                                <td className="px-4 py-3 whitespace-nowrap"><select value={med.selectedDosage} onChange={(e) => updateSelectedMed(med.id, 'selectedDosage', e.target.value)} className="w-full p-1 border rounded-md text-sm">{med.dosages.map(d => <option key={d} value={d}>{d}</option>)}</select></td>
-                                {['frequency', 'duration', 'instructions'].map(f => <td key={f} className="px-4 py-3 whitespace-nowrap"><input type="text" value={med[f]} onChange={(e) => updateSelectedMed(med.id, f, e.target.value)} className="w-full p-1 border rounded-md text-sm" /></td>)}
-                                <td className="px-4 py-3 whitespace-nowrap"><button onClick={() => removeMed(med.id)} className="text-red-500 hover:text-red-700 p-1 rounded-full"><X size={18} /></button></td>
-                            </tr>
+                {searchTerm && (
+                    <div className="absolute z-20 left-4 right-4 sm:left-5 sm:right-5 mt-2 bg-white border border-gray-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-gray-100">
+                        {filteredMeds.length > 0 ? filteredMeds.map(med => (
+                            <div key={med.id} onClick={() => addMedication(med)} className="p-4 hover:bg-emerald-50 flex justify-between items-center cursor-pointer transition-colors">
+                                <div className="flex flex-col">
+                                    <p className="font-bold text-gray-800">{med.name}</p>
+                                    <p className="text-xs font-medium text-gray-500 mt-0.5">{med.form} • {med.dosages.join(', ')}</p>
+                                </div>
+                                <div className="bg-emerald-100 p-1.5 rounded-full text-[#019863]">
+                                    <Plus size={18} />
+                                </div>
+                            </div>
                         )) : (
-                            <tr><td colSpan="6" className="py-8 text-center text-gray-500">Search to add medications.</td></tr>
+                            <div className="p-6 text-center text-gray-500 font-medium">No medications found.</div>
                         )}
-                    </tbody>
-                </table>
+                    </div>
+                )}
             </div>
-            <div className="bg-gray-50 p-4 rounded-lg mb-6"><h2 className="text-lg font-semibold mb-3 text-gray-700">Additional Notes</h2><textarea className="w-full p-3 border rounded-md h-24 text-sm" placeholder="e.g., Follow up in 2 weeks..." value={additionalNotes} onChange={(e) => setAdditionalNotes(e.target.value)}></textarea></div>
+            <div className="space-y-4 mb-6">
+                {selectedMeds.length > 0 ? selectedMeds.map(med => (
+                    <div key={med.id} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm relative transition-all hover:shadow-md">
+                        <button onClick={() => removeMed(med.id)} className="absolute top-3 right-3 text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 p-1.5 rounded-full transition-colors focus:outline-none">
+                            <X size={16} />
+                        </button>
+                        
+                        <div className="mb-4 pr-8">
+                            <h3 className="font-bold text-gray-800 text-lg">{med.name}</h3>
+                            <p className="text-[11px] font-bold text-[#019863] bg-emerald-50 border border-emerald-100 inline-block px-2.5 py-0.5 rounded-full mt-1.5 uppercase tracking-wide">{med.form}</p>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="col-span-1 sm:col-span-1">
+                                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Dosage</label>
+                                <input 
+                                    type="text"
+                                    list={`dosage-options-${med.id}`}
+                                    value={med.selectedDosage} 
+                                    onChange={(e) => updateSelectedMed(med.id, 'selectedDosage', e.target.value)} 
+                                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800 focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent outline-none transition-all" 
+                                    placeholder="e.g. 250mg"
+                                />
+                                <datalist id={`dosage-options-${med.id}`}>
+                                    {med.dosages.map(d => <option key={d} value={d} />)}
+                                </datalist>
+                            </div>
+                            
+                            <div className="col-span-1 sm:col-span-1">
+                                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Frequency</label>
+                                <input 
+                                    type="text" 
+                                    value={med.frequency} 
+                                    onChange={(e) => updateSelectedMed(med.id, 'frequency', e.target.value)} 
+                                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800 focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent outline-none transition-all" 
+                                />
+                            </div>
+
+                            <div className="col-span-2 sm:col-span-1">
+                                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Duration</label>
+                                <input 
+                                    type="text" 
+                                    value={med.duration} 
+                                    onChange={(e) => updateSelectedMed(med.id, 'duration', e.target.value)} 
+                                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800 focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent outline-none transition-all" 
+                                />
+                            </div>
+
+                            <div className="col-span-2 sm:col-span-1">
+                                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Instructions</label>
+                                <input 
+                                    type="text" 
+                                    value={med.instructions} 
+                                    onChange={(e) => updateSelectedMed(med.id, 'instructions', e.target.value)} 
+                                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800 focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent outline-none transition-all" 
+                                />
+                            </div>
+                        </div>
+                    </div>
+                )) : (
+                    <div className="bg-white border-2 border-dashed border-gray-200 rounded-xl p-8 sm:p-12 text-center">
+                        <div className="mx-auto w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+                            <Plus className="text-gray-400" size={32} />
+                        </div>
+                        <p className="text-gray-600 font-bold text-lg">No medications added</p>
+                        <p className="text-sm text-gray-400 mt-1">Search above to add prescriptions</p>
+                    </div>
+                )}
+            </div>
+            <div className="bg-white border border-gray-200 p-4 sm:p-5 rounded-xl mb-6 shadow-sm">
+                <h2 className="text-sm font-bold uppercase tracking-wider mb-3 text-gray-500">Additional Notes</h2>
+                <textarea className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl h-24 text-sm font-medium text-gray-800 focus:ring-2 focus:ring-[#019863] focus:bg-white focus:border-transparent transition-all outline-none resize-none" placeholder="e.g., Follow up in 2 weeks..." value={additionalNotes} onChange={(e) => setAdditionalNotes(e.target.value)}></textarea>
+            </div>
             {formError && <ErrorDisplay message={formError} />}
-            <div className="flex flex-col md:flex-row md:justify-end gap-3 mt-4">
-                <button onClick={handlePreviewPdf} disabled={isPreviewing || selectedMeds.length === 0} className="w-full md:w-auto px-4 py-2 border border-blue-500 text-blue-500 rounded-md flex items-center justify-center hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"><Eye size={18} className="mr-2" />{isPreviewing ? 'Generating...' : 'Preview PDF'}</button>
-                <button className="w-full md:w-auto px-4 py-2 border text-gray-700 rounded-md flex items-center justify-center hover:bg-gray-100 disabled:opacity-50" disabled><Save size={18} className="mr-2" /> Save Draft</button>
-                <button onClick={generateAndUploadPdf} disabled={generatingPdf || isPreviewing || selectedMeds.length === 0} className="w-full md:w-auto px-6 py-2 bg-green-600 text-white rounded-md flex items-center justify-center hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"><Send size={18} className="mr-2" />{generatingPdf ? 'Processing...' : 'Issue Prescription'}</button>
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-3 mt-8 pb-4">
+                <button onClick={handlePreviewPdf} disabled={isPreviewing || selectedMeds.length === 0} className="w-full sm:w-auto px-5 py-3.5 border-2 border-[#019863] text-[#019863] font-bold rounded-xl flex items-center justify-center hover:bg-emerald-50 active:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                    {isPreviewing ? <Loader variant="button" className="mr-2" /> : <Eye size={18} className="mr-2" />}
+                    {isPreviewing ? 'Generating...' : 'Preview PDF'}
+                </button>
+                <button className="w-full sm:w-auto px-5 py-3.5 border-2 border-gray-200 text-gray-600 font-bold rounded-xl flex items-center justify-center hover:bg-gray-50 active:bg-gray-100 disabled:opacity-50 transition-all" disabled>
+                    <Save size={18} className="mr-2" /> Save Draft
+                </button>
+                <button onClick={generateAndUploadPdf} disabled={generatingPdf || isPreviewing || selectedMeds.length === 0} className="w-full sm:w-auto px-6 py-3.5 bg-[#019863] text-white font-bold rounded-xl flex items-center justify-center hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg">
+                    {generatingPdf ? <Loader variant="button" className="mr-2" /> : <Send size={18} className="mr-2" />}
+                    {generatingPdf ? 'Processing...' : 'Issue Prescription'}
+                </button>
             </div>
         </div>
     );
 }
 
-function PrescriptionHistoryTab({ issuedPrescriptions }) {
-    const handleAccessPdf = (prescription) => {
-        if (!prescription.pdfUrl) {
-            alert("Error: PDF URL not found for this prescription.");
-            return;
-        }
-        const newWindow = window.open(prescription.pdfUrl, '_blank');
-        if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
-            alert("Could not open new tab. Please disable your pop-up blocker for this site and try again.");
-        }
-    };
 
-    if (issuedPrescriptions.length === 0) return <div className="text-center py-10 text-gray-500">No prescriptions have been issued in this session.</div>;
-    
-    return (
-        <div>
-            <h2 className="text-xl font-semibold mb-4 text-gray-800">Recently Issued Prescriptions</h2>
-            <div className="bg-white border rounded-md overflow-hidden">
-                <ul className="divide-y divide-gray-200">
-                    {issuedPrescriptions.map(p => (
-                        <li key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between hover:bg-gray-50">
-                            <div>
-                                <p className="font-medium text-gray-900">Prescription ID: {p.id}</p>
-                                <p className="text-sm text-gray-500">Date: {p.date} • Status: <span className="font-semibold text-green-700">{p.status}</span></p>
-                            </div>
-                            <div className="mt-3 sm:mt-0 flex-shrink-0">
-                                <button onClick={() => handleAccessPdf(p)} className="px-4 py-2 border border-gray-300 text-gray-700 text-sm rounded-md flex items-center hover:bg-gray-100 transition-colors w-full sm:w-auto justify-center">
-                                    <Eye size={16} className="mr-2" /> View PDF
-                                </button>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        </div>
-    );
-}
-
-function TemplatesTab() {
-    return (
-        <div>
-            <h2 className="text-xl font-semibold mb-4 text-gray-800">Prescription Templates</h2>
-            <div className="text-center py-10 border-2 border-dashed rounded-lg">
-                <Calendar size={48} className="mx-auto text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">No Templates Available</h3>
-                <p className="mt-1 text-sm text-gray-500">This feature is not yet implemented.</p>
-                <div className="mt-6">
-                    <button type="button" className="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50" disabled>
-                        <Plus size={20} className="-ml-1 mr-2" />
-                        Create New Template
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
