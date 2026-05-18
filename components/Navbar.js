@@ -389,15 +389,21 @@ function Navbar() {
                                 >
                                     LogOut
                                 </button>
-                                {session.user.image && (
-                                    <Link href="/patient-history" className={`w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden ring-2 ${theme.ring} ring-offset-2 transition-transform hover:scale-110 block`}>
-                                        <Image
-                                            src={session.user.image}
-                                            alt={session.user.name || 'User Avatar'}
-                                            width={100}
-                                            height={100}
-                                            className="w-full h-full object-cover"
-                                        />
+                                {(session.user.image || session.user.name) && (
+                                    <Link href="/patient-history" className={`w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden ring-2 ${theme.ring} ring-offset-2 transition-transform hover:scale-110 block shrink-0 bg-gray-100 flex items-center justify-center`}>
+                                        {session.user.image ? (
+                                            <Image
+                                                src={session.user.image}
+                                                alt={session.user.name || 'User Avatar'}
+                                                width={100}
+                                                height={100}
+                                                className="w-full h-full object-cover"
+                                            />
+                                        ) : (
+                                            <span className={`text-sm md:text-base font-bold ${theme.text} uppercase`}>
+                                                {session.user.name ? session.user.name.charAt(0) : 'U'}
+                                            </span>
+                                        )}
                                     </Link>
                                 )}
                             </>
