@@ -3,12 +3,13 @@ import { React, useEffect, useRef, useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useForm } from "react-hook-form";
 import { useSession, signIn } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Check, Upload, AlertCircle, LogIn, Calendar as CalendarIcon, MapPin, Phone, User, Activity } from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 function Registration() {
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
@@ -26,6 +27,26 @@ function Registration() {
     const [isDataLoading, setIsDataLoading] = useState(true);
     const [error, setError] = useState(null);
     const carouselRef = useRef(null);
+    const router = useRouter();
+
+    // Check Hospital Subscription Status
+    useEffect(() => {
+        const checkSubscription = async () => {
+            if (!hospCode) return;
+            try {
+                const res = await fetch(`/api/get-hospital/${hospCode}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.isSubscribed === false) {
+                        router.push('/subscription-expired');
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to check subscription status", err);
+            }
+        };
+        checkSubscription();
+    }, [hospCode, router]);
 
     // Effect to handle session changes
     useEffect(() => {
@@ -158,9 +179,9 @@ function Registration() {
             if (!hospCode) return setIsDataLoading(false);
             try {
                 setIsDataLoading(true);
-                const response = await fetch(`/api/get-doctors/${hospCode}`, { method: "GET" });
-                if (!response.ok) throw new Error('Doctors not added');
-                const data = await response.json();
+                // ✅ Shared 12-hour cache — same entry used by Services & all-doctors.
+                // Invalidated automatically when user switches hospital.
+                const data = await cachedFetch(`/api/get-doctors/${hospCode}`);
                 setDoctors(Array.isArray(data) ? data : []);
             } catch (err) {
                 setError(err.message);

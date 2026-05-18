@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 const DEFAULT_IMAGES = {
     hero: 'https://cdn.usegalileo.ai/sdxl10/0336cf4d-c492-41f6-ba40-5bf20a8ff215.png',
@@ -40,16 +41,10 @@ const HealthCareHub = () => {
             try {
                 setLoading(true);
                 const encodedHospcode = encodeURIComponent(hospCode);
-                const res = await fetch(`/api/get-hospital/${encodedHospcode}`, {
-                    cache: 'no-store',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                if (!res.ok) {
-                    if (res.status === 404) throw new Error('Hospital not found');
-                    throw new Error(`Failed to fetch: ${res.status}`);
-                }
-                const data = await res.json();
-                if (!data || data.error) throw new Error(data.error || 'No data found');
+                // ✅ Uses in-memory cache (12-hour TTL). Cache is invalidated
+                // automatically when the user switches hospitals via useHospCode.
+                const data = await cachedFetch(`/api/get-hospital/${encodedHospcode}`);
+                if (!data || data.error) throw new Error(data?.error || 'No data found');
                 setHospitalData(data);
                 setError(null);
             } catch (err) {

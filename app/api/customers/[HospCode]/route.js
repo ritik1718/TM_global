@@ -3,6 +3,8 @@ import {Customers} from '@/models/Customers'; // CHANGED: Default import (remove
 import HospitalData from '@/models/HospitalData';
 import Doctor from '@/models/doctors';
 import { NextResponse } from 'next/server';
+import { Hospitals } from '@/models/HospForm';
+import { TIER_LIMITS } from '@/app/lib/subscriptionConfig';
 import { withAuth } from '@/app/lib/authMiddleware';
 
 export const POST = withAuth(async (req, context) => {
@@ -38,6 +40,23 @@ export const POST = withAuth(async (req, context) => {
                 { status: 404 }
             );
         }
+
+        // --- Tier Limit Enforcement ---
+        const hospitalForm = await Hospitals.findOne({ HospCode });
+        if (!hospitalForm) {
+            return NextResponse.json({ message: 'Hospital details not found' }, { status: 404 });
+        }
+
+        const currentTier = hospitalForm.tier || 'tier1';
+        const maxCustomersAllowed = TIER_LIMITS[currentTier].maxCustomers;
+        
+        if (hospital.customers.length >= maxCustomersAllowed) {
+            return NextResponse.json(
+                { message: `Tier limit reached. ${currentTier} allows a maximum of ${maxCustomersAllowed} patients. Please wait for the hospital to upgrade.` },
+                { status: 403 }
+            );
+        }
+        // --- End Tier Enforcement ---
 
         // 6. Create New Customer
         const newCustomer = new Customers({

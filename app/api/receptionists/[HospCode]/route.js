@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import Receptionist from '@/models/receptionist';
 import HospitalData from '@/models/HospitalData';
+import { Hospitals } from '@/models/HospForm';
+import { TIER_LIMITS } from '@/app/lib/subscriptionConfig';
 import { withAuth } from '@/app/lib/authMiddleware';
 
 // Helper function to handle errors
@@ -63,6 +65,23 @@ const createReceptionistHandler = async (req, { params }) => {
                 { status: 404 }
             );
         }
+
+        // --- Tier Limit Enforcement ---
+        const hospitalForm = await Hospitals.findOne({ HospCode });
+        if (!hospitalForm) {
+            return NextResponse.json({ success: false, message: 'Hospital details not found' }, { status: 404 });
+        }
+
+        const currentTier = hospitalForm.tier || 'tier1';
+        const maxReceptionistsAllowed = TIER_LIMITS[currentTier].maxReceptionists;
+        
+        if (hospitalData.receptionists && hospitalData.receptionists.length >= maxReceptionistsAllowed) {
+            return NextResponse.json(
+                { success: false, message: `Tier limit reached. ${currentTier} allows a maximum of ${maxReceptionistsAllowed} receptionists. Please upgrade your subscription to add more.` },
+                { status: 403 }
+            );
+        }
+        // --- End Tier Enforcement ---
 
         // 3. Check for duplicates within this specific hospital data
         const receptionistAlreadyExists = hospitalData.receptionists.some(

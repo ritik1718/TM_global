@@ -21,6 +21,8 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useHospCode } from "@/app/lib/hooks/useHospCode";
 import Loader from "@/components/Loader";
+import SubscriptionBanner from "@/components/SubscriptionBanner";
+import { cachedFetch } from "@/app/lib/apiCache";
 
 /**
  * Helper to format ISO dates to a clean, readable string
@@ -178,13 +180,32 @@ export default function ReceptionistPage({ params }) {
   }, [activeHospCode, hospCodeLoading, authStatus, router]);
 
   useEffect(() => {
+    const checkSubscription = async () => {
+      if (!activeHospCode) return;
+      try {
+        const res = await fetch(`/api/get-hospital/${activeHospCode}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.isSubscribed === false) {
+            router.push('/subscription-expired');
+          }
+        }
+      } catch (err) {
+        console.error("Failed to check subscription status", err);
+      }
+    };
+    checkSubscription();
+  }, [activeHospCode, router]);
+
+  useEffect(() => {
     const fetchPatients = async () => {
       if (!activeHospCode) return;
 
       try {
         setLoading(true);
-        const response = await fetch(`/api/all-patients/${activeHospCode}`, { cache: "no-store" });
-        const result = await response.json();
+        // Uses the 5-minute TTL memory cache
+        const TTL_5MIN = 5 * 60 * 1000;
+        const result = await cachedFetch(`/api/all-patients/${activeHospCode}`, {}, TTL_5MIN);
         setPatients(result.data || []);
       } catch (err) {
         console.error(err);
@@ -213,6 +234,7 @@ export default function ReceptionistPage({ params }) {
 
   return (
     <div className="min-h-screen bg-[#FDFDFD] pb-24 font-sans">
+      <SubscriptionBanner />
       {/* Premium Sticky Header */}
       <div className="bg-white/80 backdrop-blur-xl border-b border-gray-100 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-7">

@@ -15,6 +15,8 @@ import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Loader from '@/components/Loader';
+import SubscriptionBanner from '@/components/SubscriptionBanner';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 /**
  * A badge to show the patient's appointment status with appropriate colors.
@@ -167,6 +169,25 @@ export default function PharmacistPage() {
         }
     }, [hospCode, hospCodeLoading, session, sessionStatus, router]);
 
+    // Subscription check
+    useEffect(() => {
+        const checkSubscription = async () => {
+            if (!hospCode) return;
+            try {
+                const res = await fetch(`/api/get-hospital/${hospCode}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.isSubscribed === false) {
+                        router.push('/subscription-expired');
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to check subscription status", err);
+            }
+        };
+        checkSubscription();
+    }, [hospCode, router]);
+
     // Fetch patients
     useEffect(() => {
         if (!hospCode) {
@@ -178,18 +199,9 @@ export default function PharmacistPage() {
             try {
                 setLoading(true);
                 setError(null);
-                const response = await fetch(`/api/all-patients/${hospCode}`, { cache: "no-store" });
-
-                if (!response.ok) {
-                    throw new Error(`Server error: ${response.status}`);
-                }
-
-                let result;
-                try {
-                    result = await response.json();
-                } catch {
-                    throw new Error("Invalid JSON response from server");
-                }
+                
+                const TTL_5MIN = 5 * 60 * 1000;
+                const result = await cachedFetch(`/api/all-patients/${hospCode}`, {}, TTL_5MIN);
 
                 if (Array.isArray(result.data)) {
                     setPatients(result.data);
@@ -266,6 +278,7 @@ export default function PharmacistPage() {
 
     return (
         <div className="min-h-screen bg-gray-50 font-sans">
+            <SubscriptionBanner />
             <div className="bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
                 <div className="max-w-5xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
 

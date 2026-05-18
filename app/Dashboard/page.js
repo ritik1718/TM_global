@@ -11,6 +11,7 @@ import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, Ca
 import GenerateReport from '@/components/generateReport';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cachedFetch, invalidatePatientCache } from '@/app/lib/apiCache';
 
 // --- Reusable Appointment Status Component ---
 const AppointmentStatus = ({ status }) => {
@@ -154,6 +155,8 @@ const Dashboard = () => {
       const details = await res.json();
       if (details.error) alert(details.error); else alert(details.message);
       setPatientdate("");
+      // ✅ Invalidate cache so refresh() fetches fresh data
+      invalidatePatientCache(hospCode, Pemail);
       refresh();
     } catch (error) { console.error(error); }
   }
@@ -163,6 +166,8 @@ const Dashboard = () => {
       const res = await fetch(`/api/PatientDate/${hospCode}/${Pemail}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.error) alert(data.error); else alert(data.message);
+      // ✅ Invalidate cache so refresh() fetches fresh data
+      invalidatePatientCache(hospCode, Pemail);
       refresh();
     } catch (error) { console.error(error); }
   }
@@ -175,6 +180,8 @@ const Dashboard = () => {
       });
       const details = await res.json();
       if (details.error) alert(details.error); else alert(details.message);
+      // ✅ Invalidate cache so refresh() fetches fresh data
+      invalidatePatientCache(hospCode, Pemail);
       refresh();
     } catch (error) { console.error(error); }
   }
@@ -189,14 +196,23 @@ const Dashboard = () => {
         const details = await res.json();
         if (details.error) alert(details.error);
         else alert(details.message || "Follow-up requested successfully! Your appointment is now pending approval.");
+        // ✅ Invalidate cache so refresh() fetches fresh data
+        invalidatePatientCache(hospCode, Pemail);
         refresh();
     } catch (error) { console.error(error); alert("An error occurred."); }
   }
 
   const getPatientByGmail = async () => {
     try {
-      const patientRes = await fetch(`/api/${hospCode}/${Pemail}`);
-      const patientData = await patientRes.json();
+      // ✅ Cache with 5-minute TTL (300 000 ms).
+      // After any mutation the caller must first call
+      // invalidatePatientCache(hospCode, Pemail) so this returns fresh data.
+      const TTL_5MIN = 5 * 60 * 1000;
+      const patientData = await cachedFetch(
+        `/api/${hospCode}/${Pemail}`,
+        {},       // no special fetch options needed
+        TTL_5MIN
+      );
       if (patientData.customer) {
         setPatientInfo({
           ...patientData.customer,

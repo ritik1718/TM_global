@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/AdminSidebar';
 import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import SubscriptionBanner from '@/components/SubscriptionBanner';
 
 // Helper function to call the Cloudinary delete API
 const deleteImageFromCloudinary = async (public_id) => {
@@ -1150,6 +1151,28 @@ const Dashboard = () => {
         }
     }, [session, status, router]);
 
+    const { hospCode } = useHospCode();
+
+    useEffect(() => {
+        const checkSubscription = async () => {
+            if (!hospCode) return;
+            try {
+                const res = await fetch(`/api/get-hospital/${hospCode}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.isSubscribed === false) {
+                        router.push('/subscription-expired');
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to check subscription status", err);
+            }
+        };
+        if (auth) {
+            checkSubscription();
+        }
+    }, [hospCode, auth, router]);
+
     if (status === "loading" || !auth) {
         return <Loader variant="fullpage" color="green" message="Loading Dashboard..." />;
     }
@@ -1157,10 +1180,13 @@ const Dashboard = () => {
     const userRole = session.user.role;
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-gray-50/40">
-            <Sidebar userRole={userRole} activePage="Patients" />
-            <div className="flex-1 max-h-screen overflow-y-auto">
-                <PatientList auth={auth} />
+        <div className="flex flex-col min-h-screen bg-gray-50/40">
+            <SubscriptionBanner />
+            <div className="flex flex-col md:flex-row flex-1">
+                <Sidebar userRole={userRole} activePage="Patients" />
+                <div className="flex-1 max-h-screen overflow-y-auto">
+                    <PatientList auth={auth} />
+                </div>
             </div>
         </div>
     );

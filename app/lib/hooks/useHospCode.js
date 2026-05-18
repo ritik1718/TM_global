@@ -1,7 +1,8 @@
 // lib/hooks/useHospCode.js
 'use client';
 import { useSession } from 'next-auth/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { invalidateHospitalCache } from '@/app/lib/apiCache';
 
 export function useHospCode() {
     const { data: session, status, update } = useSession();
@@ -108,11 +109,17 @@ export function useHospCode() {
     // Helper function to manually update hospCode
     const updateHospCode = async (newHospCode, newHospitalName) => {
         console.log('useHospCode: Manually updating hospCode:', newHospCode);
-        
+
+        // ✅ Invalidate cache for the OLD hospCode before switching
+        if (hospCode && hospCode !== newHospCode) {
+            invalidateHospitalCache(hospCode);
+            console.log('useHospCode: Cache invalidated for old hospCode:', hospCode);
+        }
+
         // Update local state
         setHospCode(newHospCode);
         setHospitalName(newHospitalName);
-        
+
         // Update localStorage
         if (typeof window !== 'undefined') {
             localStorage.setItem('selectedHospCode', newHospCode);
@@ -120,7 +127,7 @@ export function useHospCode() {
                 localStorage.setItem('selectedHospitalName', newHospitalName);
             }
         }
-        
+
         // Update JWT if logged in
         if (session?.user) {
             await update({ hospCode: newHospCode });

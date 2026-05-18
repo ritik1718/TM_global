@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import Doctor from '@/models/doctors';
 import HospitalData from '@/models/HospitalData';
+import { Hospitals } from '@/models/HospForm';
 import { withAuth } from '@/app/lib/authMiddleware';
+import { TIER_LIMITS } from '@/app/lib/subscriptionConfig';
 
 // Helper function to handle errors
 function handleError(error) {
@@ -65,6 +67,23 @@ export async function POST(request, context) {
                     { status: 404 }
                 );
             }
+
+            // --- Tier Limit Enforcement ---
+            const hospitalForm = await Hospitals.findOne({ HospCode });
+            if (!hospitalForm) {
+                return NextResponse.json({ success: false, message: 'Hospital details not found' }, { status: 404 });
+            }
+
+            const currentTier = hospitalForm.tier || 'tier1';
+            const maxDoctorsAllowed = TIER_LIMITS[currentTier].maxDoctors;
+            
+            if (hospitalData.doctors.length >= maxDoctorsAllowed) {
+                return NextResponse.json(
+                    { success: false, message: `Tier limit reached. ${currentTier} allows a maximum of ${maxDoctorsAllowed} doctors. Please upgrade your subscription to add more.` },
+                    { status: 403 }
+                );
+            }
+            // --- End Tier Enforcement ---
 
             // Check if a doctor with the same email already exists in this hospital's list
             const doctorAlreadyExists = hospitalData.doctors.some(

@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Search, Calendar, Clock, Star } from 'lucide-react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 const DoctorsListPage = () => {
   const { hospCode, isLoading: hospCodeLoading } = useHospCode();
@@ -43,13 +45,14 @@ const DoctorsListPage = () => {
   const fetchDoctors = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/get-doctors/${hospCode}`);
-      const data = await response.json();
+      // ✅ Shared 12-hour cache — same entry used by Services, Register & all-doctors.
+      // Invalidated automatically when user switches hospital.
+      const data = await cachedFetch(`/api/get-doctors/${hospCode}`);
       setDoctors(Array.isArray(data) ? data : []);
-      setLoading(false);
     } catch (error) {
       console.error('Error fetching doctors:', error);
       setDoctors([]);
+    } finally {
       setLoading(false);
     }
   };
@@ -75,14 +78,7 @@ const DoctorsListPage = () => {
 
   // Loading state
   if (loading || hospCodeLoading) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#019863] mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading doctors...</p>
-        </div>
-      </div>
-    );
+    return <Loader variant="fullpage" message="Loading Doctors…" submessage="Fetching medical team for your hospital." />;
   }
 
   // No hospital selected

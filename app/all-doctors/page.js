@@ -3,10 +3,10 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import axios from 'axios';
 import { Search, Briefcase, Stethoscope, Clock, Calendar } from 'lucide-react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 // ── Doctor Card — mobile-app style with expandable accordion ────────────────
 const DoctorCard = ({ doctor }) => {
@@ -124,12 +124,13 @@ export default function AllDoctorsPage() {
         const fetchData = async () => {
             try {
                 setLoading(true);
-                const res = await axios.get(`/api/get-doctors/${hospCode}`);
-                if (Array.isArray(res.data)) setDoctors(res.data);
+                // ✅ Shared 12-hour cache — same entry used by Services page.
+                // Invalidated automatically when user switches hospital.
+                const data = await cachedFetch(`/api/get-doctors/${hospCode}`);
+                if (Array.isArray(data)) setDoctors(data);
                 setError(null);
             } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Unknown error';
-                setError(`Couldn't load doctors. (${msg})`);
+                setError(`Couldn't load doctors. (${err.message || 'Unknown error'})`);
             } finally {
                 setLoading(false);
             }

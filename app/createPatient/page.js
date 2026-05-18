@@ -23,6 +23,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/navigation';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 function CreatePatient() {
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
@@ -64,15 +65,14 @@ function CreatePatient() {
         }
     }, [hospCode, hospCodeLoading, status, router]);
 
-    // Fetch doctors
     useEffect(() => {
         const fetchDoctors = async () => {
             if (!hospCode) return setIsDataLoading(false);
             try {
                 setIsDataLoading(true);
-                const response = await fetch(`/api/get-doctors/${hospCode}`, { method: "GET" });
-                if (!response.ok) throw new Error('Doctors not added');
-                const data = await response.json();
+                // ✅ Shared 12-hour cache — same entry used by Services, Register,
+                // all-doctors & doctor-list. Invalidated on hospital switch.
+                const data = await cachedFetch(`/api/get-doctors/${hospCode}`);
                 setDoctors(Array.isArray(data) ? data : []);
             } catch (err) {
                 setError(err.message);

@@ -10,6 +10,7 @@ import { toast } from 'react-hot-toast';
 import Sidebar from '@/components/AdminSidebar';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
+import { cacheInvalidate, CACHE_KEYS } from '@/app/lib/apiCache';
 
 const ManageDoctors = () => {
     const { data: session, status } = useSession();
@@ -120,6 +121,9 @@ const ManageDoctors = () => {
                 }
 
                 toast.success('Doctor deleted successfully!');
+                // ✅ Invalidate shared doctors cache so Register, all-doctors,
+                // Services & doctor-list all get fresh data on next visit.
+                cacheInvalidate(CACHE_KEYS.doctors(hospCode));
                 await fetchDoctors();
 
             } catch (error) {

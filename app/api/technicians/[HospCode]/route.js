@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import Technician from '@/models/technician';
 import HospitalData from '@/models/HospitalData';
+import { Hospitals } from '@/models/HospForm';
+import { TIER_LIMITS } from '@/app/lib/subscriptionConfig';
 import { withAuth } from '@/app/lib/authMiddleware';
 
 // Helper function to handle errors
@@ -69,6 +71,23 @@ const createTechnicianHandler = async (req, { params }) => {
                 { status: 404 }
             );
         }
+
+        // --- Tier Limit Enforcement ---
+        const hospitalForm = await Hospitals.findOne({ HospCode });
+        if (!hospitalForm) {
+            return NextResponse.json({ success: false, message: 'Hospital details not found' }, { status: 404 });
+        }
+
+        const currentTier = hospitalForm.tier || 'tier1';
+        const maxTechniciansAllowed = TIER_LIMITS[currentTier].maxTechnicians;
+        
+        if (hospitalData.technicians.length >= maxTechniciansAllowed) {
+            return NextResponse.json(
+                { success: false, message: `Tier limit reached. ${currentTier} allows a maximum of ${maxTechniciansAllowed} technicians. Please upgrade your subscription to add more.` },
+                { status: 403 }
+            );
+        }
+        // --- End Tier Enforcement ---
 
         // 3. Check for duplicates within this specific hospital
         // Note: Added `tech &&` to prevent crashes if a technician reference is broken/null

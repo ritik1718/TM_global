@@ -1,11 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import axios from 'axios';
 import { Search, Calendar, Clock, Briefcase } from 'lucide-react';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import { useRouter } from 'next/navigation';
 import Loader from '@/components/Loader';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 // ── Service Card ────────────────────────────────────────────────────────────
 const ServiceCard = ({ service }) => {
@@ -109,22 +109,25 @@ export default function HospitalServicesPage() {
             if (!hospCode) { setLoading(false); return; }
             try {
                 setLoading(true);
-                const [hospitalRes, doctorsRes] = await Promise.all([
-                    axios.get(`/api/get-hospital/${hospCode}`),
-                    axios.get(`/api/get-doctors/${hospCode}`),
+                // ✅ Both calls use the shared in-memory cache (12-hour TTL).
+                // The cache is invalidated automatically in useHospCode when
+                // the user picks a different hospital on the /hospitals page.
+                const [hospitalData, doctorsData] = await Promise.all([
+                    cachedFetch(`/api/get-hospital/${hospCode}`),
+                    cachedFetch(`/api/get-doctors/${hospCode}`),
                 ]);
-                if (hospitalRes.data) {
-                    const { landingPage, Hospitalname } = hospitalRes.data;
+                if (hospitalData) {
+                    const { landingPage, Hospitalname } = hospitalData;
                     setServices(landingPage?.services || []);
                     setHospitalInfo({
                         name: Hospitalname || 'Our Hospital',
                         headline: landingPage?.headline || 'Committed to Your Health',
                     });
                 }
-                if (Array.isArray(doctorsRes.data)) setDoctors(doctorsRes.data);
+                if (Array.isArray(doctorsData)) setDoctors(doctorsData);
                 setError(null);
             } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Unknown error';
+                const msg = err.message || 'Unknown error';
                 setError(`Couldn't load page content. (${msg})`);
             } finally {
                 setLoading(false);

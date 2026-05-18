@@ -5,6 +5,8 @@ import { connectdb } from '@/database/db';
 import { Customers } from '@/models/Customers';
 import Doctor from "@/models/doctors";
 import HospitalData from "@/models/HospitalData";
+import { Hospitals } from '@/models/HospForm';
+import { checkIsSubscribed } from '@/app/lib/subscriptionConfig';
 
 /**
  * Higher-Order Function (HOF) to protect API routes with authentication and authorization.
@@ -226,6 +228,22 @@ export const withAuth = (handler, options = {}) => {
         console.log(`AuthMiddleware: User is ${userRole}, ownership check bypassed.`);
       }
       console.log(`AuthMiddleware: Ownership-based authorization result: ${authorized}`);
+    }
+
+    // --- 6.5. SUBSCRIPTION EXPIRED GUARD ---
+    // Block write operations if the hospital subscription has expired
+    if (authorized && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+      // Don't block requests that don't depend on a hospital code or are perhaps renewal/billing endpoints
+      if (effectiveHospCode && !req.url.includes('/api/admin/subscriptions')) {
+        const hospitalFormForSub = await Hospitals.findOne({ HospCode: effectiveHospCode });
+        if (hospitalFormForSub && !checkIsSubscribed(hospitalFormForSub)) {
+            console.log(`AuthMiddleware: Subscription Expired for ${effectiveHospCode}. Blocking ${req.method} request.`);
+            return new Response(
+                JSON.stringify({ error: "Your hospital's subscription has expired. Please renew to continue making changes." }),
+                { status: 402 } // 402 Payment Required
+            );
+        }
+      }
     }
 
     // --- 7. FINAL AUTHORIZATION DECISION ---
