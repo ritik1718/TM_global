@@ -390,7 +390,7 @@ function Navbar() {
                                     LogOut
                                 </button>
                                 {session.user.image && (
-                                    <div className={`w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden ring-2 ${theme.ring} ring-offset-2 transition-transform hover:scale-110`}>
+                                    <Link href="/patient-history" className={`w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden ring-2 ${theme.ring} ring-offset-2 transition-transform hover:scale-110 block`}>
                                         <Image
                                             src={session.user.image}
                                             alt={session.user.name || 'User Avatar'}
@@ -398,7 +398,7 @@ function Navbar() {
                                             height={100}
                                             className="w-full h-full object-cover"
                                         />
-                                    </div>
+                                    </Link>
                                 )}
                             </>
                         )}

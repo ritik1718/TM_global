@@ -1,6 +1,7 @@
 import { connectdb } from '@/database/db';
 import { Customers } from '@/models/Customers';
 import HospitalData from '@/models/HospitalData';
+import Patient from '@/models/patient';
 import { NextResponse } from 'next/server';
 
 export async function POST(req, context) {
@@ -47,6 +48,24 @@ export async function POST(req, context) {
                 $set: { appointmentStatus: "Approved" }
             }
         );  
+
+        // Create Patient document with basic details if not exists
+        const existingPatient = await Patient.findOne({ email: email });
+        if (!existingPatient) {
+            await Patient.create({
+                name: existingCustomer.name,
+                phone: existingCustomer.phone,
+                email: existingCustomer.email,
+                gender: existingCustomer.gender,
+                dob: existingCustomer.dob,
+                localaddress: existingCustomer.localaddress,
+                city: existingCustomer.city,
+                state: existingCustomer.state,
+                allergy: existingCustomer.allergy,
+                profilePicture: existingCustomer.profilePicture,
+                appointInfo: [] // Empty object array initially
+            });
+        }
 
         return NextResponse.json(
             { message: "Date added successfully" },

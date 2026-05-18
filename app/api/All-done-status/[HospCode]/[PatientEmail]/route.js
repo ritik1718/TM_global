@@ -1,13 +1,16 @@
 import { connectdb } from '@/database/db'
 import { Customers } from '@/models/Customers'
 import HospitalData from '@/models/HospitalData';
+import Patient from '@/models/patient';
+import Doctor from '@/models/doctors';
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/app/lib/authMiddleware'; // Import the auth middleware
 
 
 /**
- * Handler for POST requests to cancel a patient's appointment.
- * This function updates a customer's appointmentStatus to "CANCLED".
+ * Handler for POST requests to finalize a patient's appointment.
+ * This function archives the appointment into the Patient schema's appointInfo,
+ * then deletes the temporary customer record and removes it from HospitalData.
  *
  * @param {object} req - The Next.js request object.
  * @param {object} context - The context object containing URL parameters.
@@ -28,8 +31,13 @@ const handler = async (req, context) => {
         await connectdb();
 
         // 2. Find the hospital and customer
-        // We use HospitalData and populate customers to find the specific customer
-        const hospital = await HospitalData.findOne({ HospCode: HospCode }).populate("customers");
+        // Populate hospitalDetails (for name) and customers (with their doctors)
+        const hospital = await HospitalData.findOne({ HospCode: HospCode })
+            .populate('hospitalDetails')
+            .populate({
+                path: 'customers',
+                populate: { path: 'doctors' }
+            });
 
         if (!hospital) {
             return NextResponse.json(
@@ -48,15 +56,61 @@ const handler = async (req, context) => {
             );
         }
 
-        // 4. Update the appointment status
-        // Use the customer's _id for a direct and efficient update
-        await Customers.updateOne(
-            { _id: customer._id },
-            { appointmentStatus: "ALLDONE" }
+        // 4. Archive the appointment into Patient history
+        const doctorName = customer.doctors && customer.doctors.length > 0 ? customer.doctors[0].name : "Unknown Doctor";
+        const hospitalName = hospital.hospitalDetails ? hospital.hospitalDetails.hospitalName : "Unknown Hospital";
+
+        const newAppointInfo = {
+            hospitalName: hospitalName,
+            HospCode: HospCode,
+            Prescription: customer.Prescription || [],
+            documents: customer.documents || [],
+            prescriptionPDF: customer.prescriptionPDF || [],
+            doctorName: doctorName,
+            date: new Date()
+        };
+
+        const existingPatient = await Patient.findOne({ email: PatientEmail });
+        if (existingPatient) {
+            await Patient.updateOne(
+                { _id: existingPatient._id },
+                { $push: { appointInfo: newAppointInfo } }
+            );
+        } else {
+            await Patient.create({
+                name: customer.name,
+                phone: customer.phone,
+                email: customer.email,
+                gender: customer.gender,
+                dob: customer.dob,
+                localaddress: customer.localaddress,
+                city: customer.city,
+                state: customer.state,
+                allergy: customer.allergy,
+                profilePicture: customer.profilePicture,
+                appointInfo: [newAppointInfo]
+            });
+        }
+
+        // 5. Delete the temporary customer record
+        await Customers.findByIdAndDelete(customer._id);
+
+        // 6. Remove the customer reference from HospitalData
+        await HospitalData.updateOne(
+            { _id: hospital._id },
+            { $pull: { customers: customer._id } }
         );
 
+        // 7. Remove the customer reference from associated Doctors
+        if (customer.doctors && customer.doctors.length > 0) {
+            await Doctor.updateMany(
+                { _id: { $in: customer.doctors.map(d => d._id) } },
+                { $pull: { customers: customer._id } }
+            );
+        }
+
         return NextResponse.json(
-            { message: "" },
+            { message: "Appointment finalized and archived successfully" },
             { status: 200 }
         );
 
