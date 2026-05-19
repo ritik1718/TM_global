@@ -12,6 +12,7 @@ import Sidebar from '@/components/AdminSidebar';
 import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import SubscriptionBanner from '@/components/SubscriptionBanner';
+import { cachedFetch } from '@/app/lib/apiCache';
 
 // Helper function to call the Cloudinary delete API
 const deleteImageFromCloudinary = async (public_id) => {
@@ -69,36 +70,26 @@ const PatientList = ({ auth }) => {
         if (status === 'authenticated' && session?.user?.email && hospCode) {
             try {
                 const apiUrl = `/api/get-patients?HospCode=${hospCode}&doctorEmail=${encodeURIComponent(session.user.email)}`;
-
-                const res = await fetch(apiUrl, {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    setPatients(data.data || []);
-                    if (data.message && data.data.length === 0) {
-                        toast.info(data.message);
-                    }
-                } else if (res.status === 404) {
-                    const errorData = await res.json();
-                    toast.info(errorData.message || "No patient data found for this doctor or hospital.");
-                    setPatients([]);
-                } else {
-                    const errorData = await res.json();
-                    throw new Error(errorData.message || `Failed to fetch patients: ${res.statusText}`);
+                const TTL_1HR = 1 * 60 * 60 * 1000;
+                
+                const data = await cachedFetch(apiUrl, {}, TTL_1HR);
+                setPatients(data.data || []);
+                
+                if (data.message && (!data.data || data.data.length === 0)) {
+                    toast.info(data.message);
                 }
 
             } catch (error) {
                 console.error("Error fetching patients:", error);
-                toast.error(error.message || "Failed to load patient data.");
+                if (error.message.includes('404')) {
+                    toast.info("No patient data found for this doctor or hospital.");
+                } else {
+                    toast.error(error.message || "Failed to load patient data.");
+                }
                 setPatients([]);
             }
         }
-    }, [session, status, hospCode]);
+    }, [status, session, hospCode]);
 
     // Effect to fetch patients when session status changes
     useEffect(() => {

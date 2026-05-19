@@ -89,6 +89,7 @@ export const CACHE_KEYS = {
     patient:   (hospCode, email)       => `fetch:/api/${encodeURIComponent(hospCode)}/${encodeURIComponent(email)}`,
     patientHistory: (email)            => `fetch:/api/patient-history/${encodeURIComponent(email)}`,
     allPatients: (hospCode)            => `fetch:/api/all-patients/${encodeURIComponent(hospCode)}`,
+    doctorPatients: (hospCode, doctorEmail) => `fetch:/api/get-patients?HospCode=${encodeURIComponent(hospCode)}&doctorEmail=${encodeURIComponent(doctorEmail)}`,
     /** Wipe ALL entries for a given hospCode (call on hospital change) */
     allForHosp: (hospCode)             => `fetch:/api/get-hospital/${encodeURIComponent(hospCode)}`,
 };
@@ -115,11 +116,14 @@ export function invalidateHospitalCache(oldHospCode) {
  * @param {string} hospCode
  * @param {string} email
  */
-export function invalidatePatientCache(hospCode, email) {
+export function invalidatePatientCache(hospCode, email, doctorEmail = null) {
     if (!hospCode) return;
     if (email) {
         cacheInvalidate(CACHE_KEYS.patient(hospCode, email));
         cacheInvalidate(CACHE_KEYS.patientHistory(email));
+    }
+    if (doctorEmail) {
+        cacheInvalidate(CACHE_KEYS.doctorPatients(hospCode, doctorEmail));
     }
     cacheInvalidate(CACHE_KEYS.allPatients(hospCode));
 }
