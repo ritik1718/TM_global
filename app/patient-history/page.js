@@ -7,12 +7,18 @@ import Link from 'next/link';
 import { History, UserCircle, MapPin, Phone, Mail, Activity, Calendar, Download, Building, ArrowLeft, Stethoscope, AlertCircle } from 'lucide-react';
 import Loader from '@/components/Loader';
 import moment from 'moment';
+import { useRouter } from 'next/navigation';
 import { cachedFetch } from '@/app/lib/apiCache';
 
 export default function PatientHistoryPage() {
+    const router = useRouter();
     const { data: session, status } = useSession();
     const [patientData, setPatientData] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [formData, setFormData] = useState({
+        name: '', phone: '', gender: '', dob: '', localaddress: '', city: '', state: '', allergy: ''
+    });
 
     useEffect(() => {
         if (status === 'authenticated' && session?.user?.email) {
@@ -26,9 +32,9 @@ export default function PatientHistoryPage() {
         try {
             setLoading(true);
             const TTL_5MIN = 5 * 60 * 1000;
-            const data = await cachedFetch(`/api/patient-history/${encodeURIComponent(email)}`, {}, TTL_5MIN);
+            const data = await cachedFetch(`/api/Patient/get-AcDetails?email=${encodeURIComponent(email)}`, {}, TTL_5MIN);
             
-            if (data && data.data) {
+            if (data && data.exists && data.data) {
                 setPatientData(data.data);
             } else {
                 setPatientData(null);
@@ -38,6 +44,29 @@ export default function PatientHistoryPage() {
             setPatientData(null);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleRegister = async (e) => {
+        e.preventDefault();
+        setSubmitting(true);
+        try {
+            const res = await fetch('/api/Patient/post-AcDetails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...formData, email: session.user.email, profilePicture: session.user.image })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                setPatientData(data.data);
+                router.push('/Register');
+            } else {
+                alert(data.message || 'Error registering');
+            }
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -63,21 +92,70 @@ export default function PatientHistoryPage() {
         );
     }
 
-    // No patient record found or empty appointInfo
-    if (!patientData || !patientData.appointInfo || patientData.appointInfo.length === 0) {
+    // If no patient record exists in the DB at all
+    if (!patientData) {
         return (
-            <div className="min-h-screen bg-gray-50/50 flex flex-col items-center justify-center p-4">
-                <div className="bg-white p-10 rounded-[2rem] shadow-lg shadow-gray-200/50 border border-gray-100 max-w-lg w-full text-center">
-                    <div className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <History className="w-10 h-10 text-emerald-500" />
+            <div className="min-h-screen bg-gray-50/50 flex flex-col items-center justify-center p-4 py-12">
+                <div className="bg-white p-8 rounded-[2rem] shadow-lg shadow-gray-200/50 border border-gray-100 max-w-2xl w-full">
+                    <div className="mb-8 text-center">
+                        <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <UserCircle className="w-8 h-8 text-emerald-500" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Complete Your Profile</h2>
+                        <p className="text-gray-500">Please provide your basic details to set up your lifetime medical history account.</p>
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-900 mb-3">No Medical History Found</h2>
-                    <p className="text-gray-500 mb-8 leading-relaxed">
-                        You have not finished any appointments yet. After your appointment is completed by the hospital, your detailed medical history and prescriptions will be shown here.
-                    </p>
-                    <Link href="/Dashboard" className="inline-flex items-center justify-center w-full px-6 py-3.5 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-500 transition-all active:scale-95 shadow-md shadow-emerald-200">
-                        <ArrowLeft className="w-5 h-5 mr-2" /> Return to Dashboard
-                    </Link>
+                    
+                    <form onSubmit={handleRegister} className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Email Address</label>
+                                <input type="email" value={session.user.email} disabled className="w-full px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Full Name <span className="text-red-500">*</span></label>
+                                <input type="text" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="Ramesh Kumar" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Phone Number <span className="text-red-500">*</span></label>
+                                <input type="tel" required value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="9876543210" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Gender <span className="text-red-500">*</span></label>
+                                <select required value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                                    <option value="">Select Gender</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Date of Birth <span className="text-red-500">*</span></label>
+                                <input type="date" required value={formData.dob} onChange={e => setFormData({...formData, dob: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Allergies (Optional)</label>
+                                <input type="text" value={formData.allergy} onChange={e => setFormData({...formData, allergy: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="e.g. Dust, Pollen, Peanuts" />
+                            </div>
+                            <div className="md:col-span-2">
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Street Address <span className="text-red-500">*</span></label>
+                                <input type="text" required value={formData.localaddress} onChange={e => setFormData({...formData, localaddress: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="Sector 14, MG Road" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">City <span className="text-red-500">*</span></label>
+                                <input type="text" required value={formData.city} onChange={e => setFormData({...formData, city: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="New Delhi" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">State <span className="text-red-500">*</span></label>
+                                <input type="text" required value={formData.state} onChange={e => setFormData({...formData, state: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="Delhi" />
+                            </div>
+                        </div>
+                        
+                        <div className="pt-4 border-t border-gray-100 flex gap-4">
+                            <button type="submit" disabled={submitting} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-6 rounded-xl transition-all shadow-md shadow-emerald-200 disabled:opacity-50">
+                                {submitting ? 'Creating Profile...' : 'Create Profile'}
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         );
@@ -165,10 +243,17 @@ export default function PatientHistoryPage() {
                     <div className="flex-1 space-y-6">
                         <div className="flex items-center justify-between mb-2">
                             <h3 className="text-lg font-bold text-gray-900">Archived Appointments</h3>
-                            <span className="px-3 py-1 bg-gray-100 text-gray-600 font-bold text-xs rounded-full">{patientData.appointInfo.length} Records</span>
+                            <span className="px-3 py-1 bg-gray-100 text-gray-600 font-bold text-xs rounded-full">{patientData.appointInfo ? patientData.appointInfo.length : 0} Records</span>
                         </div>
 
-                        {patientData.appointInfo.slice().reverse().map((appt, index) => (
+                        {(!patientData.appointInfo || patientData.appointInfo.length === 0) ? (
+                            <div className="bg-white border border-gray-100 rounded-[2rem] p-10 text-center shadow-sm">
+                                <History className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                                <h3 className="text-lg font-bold text-gray-900 mb-2">No Appointments Yet</h3>
+                                <p className="text-gray-500 text-sm">Once an appointment is finalized by a hospital, it will appear here.</p>
+                            </div>
+                        ) : (
+                            patientData.appointInfo.slice().reverse().map((appt, index) => (
                             <div key={index} className="bg-white border border-gray-100 rounded-[2rem] p-6 sm:p-8 shadow-sm hover:shadow-md transition-shadow group">
                                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6 pb-6 border-b border-gray-100">
                                     <div>
@@ -243,7 +328,7 @@ export default function PatientHistoryPage() {
                                     )}
                                 </div>
                             </div>
-                        ))}
+                        )))}
                     </div>
 
                 </div>

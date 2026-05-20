@@ -87,7 +87,7 @@ export const CACHE_KEYS = {
     hospital:  (hospCode)              => `fetch:/api/get-hospital/${encodeURIComponent(hospCode)}`,
     doctors:   (hospCode)              => `fetch:/api/get-doctors/${encodeURIComponent(hospCode)}`,
     patient:   (hospCode, email)       => `fetch:/api/${encodeURIComponent(hospCode)}/${encodeURIComponent(email)}`,
-    patientHistory: (email)            => `fetch:/api/patient-history/${encodeURIComponent(email)}`,
+    patientHistory: (email)            => `fetch:/api/Patient/get-AcDetails?email=${encodeURIComponent(email)}`,
     allPatients: (hospCode)            => `fetch:/api/all-patients/${encodeURIComponent(hospCode)}`,
     doctorPatients: (hospCode, doctorEmail) => `fetch:/api/get-patients?HospCode=${encodeURIComponent(hospCode)}&doctorEmail=${encodeURIComponent(doctorEmail)}`,
     /** Wipe ALL entries for a given hospCode (call on hospital change) */

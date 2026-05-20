@@ -60,8 +60,36 @@ function Registration() {
             } else {
                 setSelectedDoctor(null);
             }
+
+            const checkPatient = async () => {
+                try {
+                    const res = await fetch(`/api/Patient/get-AcDetails?email=${encodeURIComponent(session.user.email)}`);
+                    const data = await res.json();
+                    if (res.ok) {
+                        if (!data.exists) {
+                            router.push('/patient-history');
+                        } else {
+                            const p = data.data;
+                            setValue('name', p.name);
+                            setValue('phone', p.phone);
+                            setValue('gender', p.gender ? p.gender.toLowerCase() : '');
+                            setValue('dob', p.dob ? p.dob.split('T')[0] : '');
+                            setValue('localaddress', p.localaddress);
+                            setValue('city', p.city);
+                            setValue('state', p.state);
+                            setValue('allergy', p.allergy);
+                            if (p.profilePicture) {
+                                setImagePreview(p.profilePicture);
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error checking patient record", error);
+                }
+            };
+            checkPatient();
         }
-    }, [status, session, setValue, reset, urlDoctorId]);
+    }, [status, session, setValue, reset, urlDoctorId, router]);
 
     // Automatically select doctor from URL when doctors load
     useEffect(() => {
@@ -124,21 +152,24 @@ function Registration() {
     };
 
     const addCustomerDetail = async (data) => {
-        if (!selectedFile) return toast.error('Profile picture is required');
+        if (!selectedFile && !imagePreview) return toast.error('Profile picture is required');
         if (!selectedDoctor) return toast.error('Please select a doctor');
         if (!hospCode) return toast.error('No hospital selected');
 
         setSubmitLoading(true);
-        let newProfilePic = null;
+        let finalProfilePicUrl = imagePreview; // Default to existing preview if no new file
 
         try {
-            const uploadingToast = toast.loading('Uploading photo...');
-            newProfilePic = await uploadToCloudinary(selectedFile);
-            toast.dismiss(uploadingToast);
+            if (selectedFile) {
+                const uploadingToast = toast.loading('Uploading photo...');
+                const newProfilePic = await uploadToCloudinary(selectedFile);
+                finalProfilePicUrl = newProfilePic.secure_url;
+                toast.dismiss(uploadingToast);
+            }
 
             const finalFormData = {
                 ...data,
-                profilePicture: newProfilePic.secure_url,
+                profilePicture: finalProfilePicUrl,
                 doctorId: selectedDoctor
             };
 
