@@ -228,7 +228,10 @@ const Dashboard = () => {
       } else {
         setPatientInfo({ notRegistered: true });
       }
-    } catch (error) { console.error(error); }
+    } catch (error) { 
+      console.error(error);
+      setPatientInfo({ notRegistered: true });
+    }
   }
   
   const fetchAccessCodes = async () => {
@@ -278,6 +281,7 @@ const Dashboard = () => {
         <div className="flex flex-col lg:flex-row gap-8">
           
           {/* LEFT SIDEBAR - PROFILE (30%) */}
+          {!patientInfo.notRegistered && (
           <div className="lg:w-[32%] shrink-0">
             <div className="sticky top-6 space-y-6">
                 
@@ -349,16 +353,18 @@ const Dashboard = () => {
                 </div>
             </div>
           </div>
+          )}
           
           {/* RIGHT MAIN PANEL (68%) */}
           <div className="lg:flex-1 lg:min-w-0">
             {patientInfo.notRegistered ? (
-                 <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
-                     <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
-                         <UserCircle className="w-8 h-8" />
+                 <div className="mt-12 flex flex-col items-center text-center p-12 bg-gray-50 border border-gray-100 rounded-[2.5rem] mx-auto max-w-2xl w-full shadow-sm">
+                     <div className="w-20 h-20 bg-white shadow-sm border border-gray-100 rounded-3xl flex items-center justify-center mb-6 text-emerald-500">
+                         <UserCircle className="w-10 h-10" />
                      </div>
-                     <h2 className="text-xl font-bold text-gray-900 mb-2">Unregistered Account</h2>
-                     <p className="text-sm text-gray-500 max-w-xs leading-relaxed">You are not yet registered as a patient. Please complete registration to unlock the dashboard.</p>
+                     <h2 className="text-2xl font-bold text-gray-900 mb-3">Appointment Not Found</h2>
+                     <p className="text-base text-gray-500 max-w-sm leading-relaxed mb-8">Your appointment does not exist. First book an appointment.</p>
+                     <Link href="/Register" className="px-8 py-3.5 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-500 transition-colors shadow-md text-sm uppercase tracking-wider">Book Appointment</Link>
                  </div>
             ) : (patientInfo.appointmentStatus === 'Approved' || patientInfo.appointmentStatus === 'ALLDONE') ? (
                  <>
@@ -389,6 +395,16 @@ const Dashboard = () => {
                         <GenerateReport patientInfo={patientInfo} isProcessing={false} />
                      </div>
                  </>
+            ) : patientInfo.appointmentStatus === 'CANCELED' ? (
+                 <div className="mt-8 flex flex-col items-center text-center p-8 bg-red-50 border border-red-100 rounded-3xl">
+                     <div className="w-16 h-16 bg-white shadow-sm border border-red-100 rounded-2xl flex items-center justify-center mb-5 text-red-500">
+                         <XCircle className="w-8 h-8" />
+                     </div>
+                     <h2 className="text-xl font-bold text-gray-900 mb-2">Appointment Canceled</h2>
+                     <p className="text-sm text-gray-500 max-w-xs leading-relaxed">
+                         Your appointment is canceled by the hospital. Contact the hospital for appointment approval.
+                     </p>
+                 </div>
             ) : (
                  <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
                      <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
@@ -396,7 +412,7 @@ const Dashboard = () => {
                      </div>
                      <h2 className="text-xl font-bold text-gray-900 mb-2">Pending Approval</h2>
                      <p className="text-sm text-gray-500 max-w-xs leading-relaxed">
-                         Your request is currently being reviewed by the clinic. Once approved, your detailed hub will become active here.
+                         Your request is currently being reviewed by the clinic/Hospital. Once approved, your detailed will become active here and you can see your appointment details.
                      </p>
                  </div>
             )}

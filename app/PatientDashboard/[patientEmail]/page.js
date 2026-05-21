@@ -385,7 +385,9 @@ const Dashboard = () => {
                              {session?.user?.role !== 'technician' && session?.user?.role !== 'pharmacist' && (
                                  <>
                                      <AppointmentStatus status={patientInfo.appointmentStatus} />
-                                     <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
+                                     {session?.user?.role !== 'doctor' && (
+                                         <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
+                                     )}
                                  </>
                              )}
                          </>

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import Link from 'next/link';
-import { User, ClipboardList, Stethoscope, Settings, UserPlus, Pill, Edit, BarChart3, Monitor, EyeOff, Eye, CheckSquare, Brain, CalendarClock, Check, X, ChevronLeft, Clock, Zap, Sparkles, Users } from "lucide-react";
+import { User, ClipboardList, Stethoscope, Settings, UserPlus, Pill, Edit, BarChart3, Monitor, EyeOff, Eye, CheckSquare, Brain, CalendarClock, Check, X, ChevronLeft, Clock, Zap, Sparkles, Users, ChevronDown, ChevronUp } from "lucide-react";
 import moment from 'moment';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -12,7 +12,7 @@ import Sidebar from '@/components/AdminSidebar';
 import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import SubscriptionBanner from '@/components/SubscriptionBanner';
-import { cachedFetch } from '@/app/lib/apiCache';
+import { cachedFetch, invalidatePatientCache } from '@/app/lib/apiCache';
 
 // Helper function to call the Cloudinary delete API
 const deleteImageFromCloudinary = async (public_id) => {
@@ -48,6 +48,14 @@ const PatientList = ({ auth }) => {
     const [hideCanceled, setHideCanceled] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
+    const [expandedCards, setExpandedCards] = useState({});
+
+    const toggleExpand = (email) => {
+        setExpandedCards(prev => ({
+            ...prev,
+            [email]: !prev[email]
+        }));
+    };
 
     // Smart Scheduler state
     const [showScheduler, setShowScheduler] = useState(false);
@@ -287,6 +295,7 @@ const PatientList = ({ auth }) => {
         }
 
         // Refresh and reset
+        invalidatePatientCache(hospCode, null, session?.user?.email);
         fetchPatients();
         setTimeout(() => {
             setShowScheduler(false);
@@ -350,6 +359,7 @@ const PatientList = ({ auth }) => {
             } else {
                 toast.success(message);
 
+                invalidatePatientCache(hospCode, email, session?.user?.email);
                 fetchPatients();
                 setDateTime(prev => {
                     const newState = { ...prev };
@@ -378,6 +388,7 @@ const PatientList = ({ auth }) => {
                 toast.error(data.error);
             } else {
                 toast.success(data.message);
+                invalidatePatientCache(hospCode, email, session?.user?.email);
                 fetchPatients();
                 setDateTime(prev => {
                     const newState = { ...prev };
@@ -412,52 +423,12 @@ const PatientList = ({ auth }) => {
                 toast.error(data.error);
             } else {
                 toast.success(data.message || "Appointment closed successfully.");
+                invalidatePatientCache(hospCode, email, session?.user?.email);
                 fetchPatients();
             }
         } catch (error) {
             console.error("Error closing appointment:", error);
             toast.error(`Failed to close appointment: ${error.message}`);
-        }
-    };
-
-    // Delete customer
-    const deleteCustomer = async (email) => {
-        if (!window.confirm("Are you sure you want to delete this patient record? This action cannot be undone.")) {
-            return;
-        }
-        try {
-            // Find patient to get profile picture public_id
-            const patientToDelete = patients.find(p => p.email === email);
-            if (patientToDelete && patientToDelete.profilePicture) {
-                // Extract public_id from URL
-                const urlParts = patientToDelete.profilePicture.split('/');
-                const publicIdWithExtension = urlParts[urlParts.length - 1];
-                const public_id = publicIdWithExtension.split('.')[0];
-                
-                if (public_id) {
-                    await deleteImageFromCloudinary(public_id);
-                }
-            }
-
-            const res = await fetch(`/api/${hospCode}/${encodeURIComponent(email)}`, {
-                method: 'DELETE',
-            });
-            const data = await res.json();
-            const { message, error } = data;
-            if (error) {
-                toast.error(error);
-            } else {
-                toast.success(message);
-                fetchPatients();
-                setDateTime(prev => {
-                    const newState = { ...prev };
-                    delete newState[email];
-                    return newState;
-                });
-            }
-        } catch (error) {
-            console.error("Error deleting customer:", error);
-            toast.error(`Failed to delete patient: ${error.message}`);
         }
     };
 
@@ -513,162 +484,221 @@ const PatientList = ({ auth }) => {
     const renderPatientCard = (item, isAppointmentSection = false) => {
         const { name, email, phone, gender, dob, profilePicture, appointmentStatus, Pdate, Ptime, PatientDate } = item;
         const age = calculateAge(dob);
-        
+
         const currentDateTime = dateTime[email] || {};
         const displayDate = currentDateTime.date !== undefined ? currentDateTime.date : (Pdate && Pdate.length > 0 ? moment(Pdate[Pdate.length - 1]).format('YYYY-MM-DD') : '');
         const displayTime = currentDateTime.time !== undefined ? currentDateTime.time : (Ptime && Ptime.length > 0 ? Ptime[Ptime.length - 1] : '');
 
-        return (
-            <div key={item._id || email} className="group bg-white rounded-2xl border border-gray-200 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-300 overflow-visible relative flex flex-col h-full w-full">
-                <div className="p-4 sm:p-5 relative z-20 flex flex-col h-full w-full">
-                    {/* Top Row: Info + Top Actions */}
-                    <div className="flex flex-col xl:flex-row justify-between items-start xl:items-start gap-4 xl:gap-0 w-full">
-                        {/* Avatar & Patient Info */}
-                        <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0 w-full pr-0 xl:pr-4">
-                            <Link href={`/PatientDashboard/${encodeURIComponent(email)}`} className="shrink-0 relative">
-                                <img
-                                    src={profilePicture || 'https://placehold.co/48x48/E0E0E0/6C6C6C?text=P'}
-                                    alt={name}
-                                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-gray-100 shadow-sm group-hover:border-emerald-300 transition-all"
-                                />
-                            </Link>
-                            <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-                                <Link href={`/PatientDashboard/${encodeURIComponent(email)}`}>
-                                    <h3 className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors line-clamp-1 text-base sm:text-lg" title={name}>
-                                        {name}
-                                    </h3>
-                                </Link>
-                                <div className="flex flex-col sm:flex-row sm:items-center text-[12px] sm:text-sm text-gray-500 font-medium mb-1.5 gap-1 sm:gap-2">
-                                    <span className="truncate text-ellipsis overflow-hidden block" title={email}>{email}</span>
-                                    <span className="hidden sm:inline text-gray-300">&bull;</span>
-                                    <span className="shrink-0">{phone}</span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider bg-gray-50 text-gray-600 border border-gray-100">
-                                        Age: {age}
-                                    </span>
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider bg-gray-50 text-gray-600 border border-gray-100">
-                                        {gender}
-                                    </span>
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider border ${
-                                        appointmentStatus === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 
-                                        appointmentStatus === 'Not Approved' ? 'bg-orange-50 text-orange-700 border-orange-100' : 
-                                        appointmentStatus === 'CANCELED' ? 'bg-red-50 text-red-700 border-red-100' : 
-                                        appointmentStatus === 'ALLDONE' ? 'bg-blue-50 text-blue-700 border-blue-100' : 
-                                        'bg-gray-50 text-gray-700 border-gray-200'
-                                    }`}>
-                                        {appointmentStatus}
-                                    </span>
-                                </div>
-                                {/* Preferred dates */}
-                                {PatientDate && PatientDate.length > 0 && (
-                                    <p className="text-xs mt-1 font-medium text-gray-500">
-                                        <span className="text-[10px] uppercase font-bold text-gray-400">Pref: </span>
-                                        <span className="text-emerald-600 font-bold">
-                                            {PatientDate.map(date => moment(date).format('DD MMM')).join(' • ')}
-                                        </span>
-                                    </p>
-                                )}
-                                {isAppointmentSection && displayDate && displayTime && (
-                                    <p className="text-xs mt-1.5 font-bold text-gray-700 flex items-center gap-1.5 bg-gray-50 w-max px-2 py-1 rounded-md border border-gray-100">
-                                        <Clock size={12} className="text-emerald-500" />
-                                        {moment(displayDate).format('DD MMM YYYY')} • {displayTime}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
+        const isExpanded = !!expandedCards[email];
 
-                        {/* Top Right Actions (Prescription, Edit) */}
-                        <div className="flex flex-row flex-nowrap lg:flex-wrap gap-2 w-full xl:w-auto mt-2 xl:mt-0 flex-shrink-0 justify-start xl:justify-end">
-                            {appointmentStatus === 'Approved' ? (
-                                <Link href={`/prescription/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
-                                    <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
-                                        <Pill size={14} /> <span>Prescription</span>
-                                    </button>
-                                </Link>
-                            ) : (
-                                <button 
-                                    onClick={() => toast.error('Please approve the patient first before giving a prescription.')}
-                                    className="flex-1 xl:flex-none w-full xl:w-auto inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-red-400 hover:bg-red-50 hover:text-red-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9"
-                                >
-                                    <Pill size={14} /> <span>Prescription</span>
-                                </button>
+        const handleCardClick = (e) => {
+            if (e.target.closest('button, input, select, a, label')) return;
+            toggleExpand(email);
+        };
+
+        const statusStyle =
+            appointmentStatus === 'Approved'    ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+            appointmentStatus === 'Not Approved' ? 'bg-orange-50  text-orange-700  border-orange-200'  :
+            appointmentStatus === 'CANCELED'     ? 'bg-red-50     text-red-700     border-red-200'     :
+            appointmentStatus === 'ALLDONE'      ? 'bg-blue-50    text-blue-700    border-blue-200'    :
+                                                   'bg-gray-50    text-gray-700    border-gray-200';
+
+        return (
+            <div
+                key={item._id || email}
+                onClick={handleCardClick}
+                className={`group bg-white rounded-2xl border transition-all duration-200 overflow-hidden w-full cursor-pointer select-none
+                    ${isExpanded
+                        ? 'border-emerald-300 shadow-lg shadow-emerald-900/5'
+                        : 'border-gray-200 hover:border-emerald-200 hover:shadow-md hover:shadow-gray-900/5'}`}
+            >
+                {/* ─── Always-visible compact row ─── */}
+                <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
+                    {/* Avatar */}
+                    <Link
+                        href={`/PatientDashboard/${encodeURIComponent(email)}`}
+                        className="shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <img
+                            src={profilePicture || 'https://placehold.co/40x40/E0E0E0/6C6C6C?text=P'}
+                            alt={name}
+                            className={`rounded-xl object-cover border-2 shadow-sm transition-all duration-200
+                                ${isExpanded ? 'w-11 h-11 border-emerald-300' : 'w-10 h-10 border-gray-100 group-hover:border-emerald-200'}`}
+                        />
+                    </Link>
+
+                    {/* Name + pill badges */}
+                    <div className="flex-1 min-w-0">
+                        <Link
+                            href={`/PatientDashboard/${encodeURIComponent(email)}`}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <p className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors truncate text-sm leading-tight" title={name}>
+                                {name}
+                            </p>
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider border ${statusStyle}`}>
+                                {appointmentStatus}
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider bg-gray-50 text-gray-500 border border-gray-100">
+                                {gender} · {age}y
+                            </span>
+                            {/* appt time pill when collapsed */}
+                            {!isExpanded && isAppointmentSection && displayDate && displayTime && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                    <Clock size={9} />
+                                    {moment(displayDate).format('DD MMM')} · {displayTime}
+                                </span>
                             )}
-                            <Link href={`/editCustByDoct/${encodeURIComponent(email)}`} className="flex-1 xl:flex-none block w-full xl:w-auto">
-                                <button className="w-full inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all shadow-sm h-9">
-                                    <Edit size={14} /> <span>Edit</span>
-                                </button>
-                            </Link>
+                            {/* preferred dates pill when collapsed */}
+                            {!isExpanded && PatientDate && PatientDate.length > 0 && (
+                                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-700 border border-purple-100">
+                                    📅 {PatientDate.map(d => moment(d).format('DD MMM')).join(', ')}
+                                </span>
+                            )}
                         </div>
                     </div>
 
-                    {/* Appointment Action Handlers Segment */}
-                    {appointmentStatus && (
-                        <div className="mt-4 pt-3 border-t border-gray-100 flex flex-col md:flex-row items-start md:items-center gap-3 w-full">
-                            <div className="flex flex-row md:items-center gap-2 w-full md:w-auto flex-1 h-full min-w-0">
-                                <div className="flex-1 min-w-0">
-                                    <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Date</label>
-                                    <input
-                                        type="date"
-                                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
-                                        value={displayDate}
-                                        onChange={(e) => handleDate(email, e.target.value)}
-                                    />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Time</label>
-                                    <input
-                                        type="time"
-                                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
-                                        value={displayTime}
-                                        onChange={(e) => handleTime(email, e.target.value)}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2 w-full md:w-auto flex-shrink-0 self-end mt-1 md:mt-0 justify-start h-full items-end">
-                                {(appointmentStatus === "Not Approved" || appointmentStatus === "CANCELED" || appointmentStatus === "ALLDONE") && (
-                                    <button
-                                        className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
-                                        onClick={(e) => postDate(email, e)}
-                                    >
-                                        Approve
-                                    </button>
+                    {/* Quick-action pills + chevron */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {!isExpanded && (
+                            <div className="hidden sm:flex items-center gap-1">
+                                {appointmentStatus === 'Approved' && (
+                                    <Link href={`/prescription/${encodeURIComponent(email)}`} onClick={(e) => e.stopPropagation()}>
+                                        <button className="inline-flex items-center gap-1 bg-white border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 text-gray-500 rounded-lg px-2 py-1 text-[10px] font-bold transition-all">
+                                            <Pill size={10} /> Rx
+                                        </button>
+                                    </Link>
                                 )}
-                                {appointmentStatus === "Approved" && (
-                                    <>
+                                <Link href={`/editCustByDoct/${encodeURIComponent(email)}`} onClick={(e) => e.stopPropagation()}>
+                                    <button className="inline-flex items-center gap-1 bg-white border border-gray-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 text-gray-500 rounded-lg px-2 py-1 text-[10px] font-bold transition-all">
+                                        <Edit size={10} /> Edit
+                                    </button>
+                                </Link>
+                            </div>
+                        )}
+                        <button
+                            onClick={(e) => { e.stopPropagation(); toggleExpand(email); }}
+                            className={`p-1.5 rounded-lg transition-all duration-200
+                                ${isExpanded ? 'bg-emerald-50 text-emerald-600' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-100'}`}
+                        >
+                            {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                        </button>
+                    </div>
+                </div>
+
+                {/* ─── Expanded detail panel ─── */}
+                {isExpanded && (
+                    <div className="border-t border-gray-100 bg-gray-50/60 px-4 pt-3 pb-4 space-y-3">
+
+                        {/* Contact + preferred dates row */}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 font-medium">
+                            <span className="flex items-center gap-1.5 truncate max-w-[200px] sm:max-w-none" title={email}>
+                                <span className="text-gray-300">✉</span> {email}
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                                <span className="text-gray-300">📞</span> {phone}
+                            </span>
+                            {PatientDate && PatientDate.length > 0 && (
+                                <span className="flex items-center gap-1.5 text-purple-600 font-semibold">
+                                    <span className="text-gray-400">📅 Pref:</span>
+                                    {PatientDate.map(d => moment(d).format('DD MMM')).join(' · ')}
+                                </span>
+                            )}
+                            {isAppointmentSection && displayDate && displayTime && (
+                                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                                    <Clock size={11} className="text-emerald-500" />
+                                    {moment(displayDate).format('DD MMM YYYY')} · {displayTime}
+                                </span>
+                            )}
+                        </div>
+
+                        {/* Prescription + Edit buttons */}
+                        <div className="flex flex-wrap gap-2">
+                            {appointmentStatus === 'Approved' ? (
+                                <Link href={`/prescription/${encodeURIComponent(email)}`} onClick={(e) => e.stopPropagation()}>
+                                    <button className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shadow-sm">
+                                        <Pill size={13} /> Prescription
+                                    </button>
+                                </Link>
+                            ) : (
+                                <button
+                                    onClick={() => toast.error('Please approve the patient first before giving a prescription.')}
+                                    className="inline-flex items-center gap-1.5 bg-white border border-gray-100 text-gray-400 rounded-xl px-3 py-1.5 text-xs font-bold opacity-60 cursor-not-allowed"
+                                >
+                                    <Pill size={13} /> Prescription
+                                </button>
+                            )}
+                            <Link href={`/editCustByDoct/${encodeURIComponent(email)}`} onClick={(e) => e.stopPropagation()}>
+                                <button className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shadow-sm">
+                                    <Edit size={13} /> Edit
+                                </button>
+                            </Link>
+                        </div>
+
+                        {/* Date / Time inputs + action buttons */}
+                        {appointmentStatus && (
+                            <div className="bg-white border border-gray-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-end gap-3">
+                                <div className="flex gap-2 flex-1 w-full">
+                                    <div className="flex-1 min-w-0">
+                                        <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Date</label>
+                                        <input
+                                            type="date"
+                                            className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
+                                            value={displayDate}
+                                            onChange={(e) => handleDate(email, e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Time</label>
+                                        <input
+                                            type="time"
+                                            className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-700 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none h-8"
+                                            value={displayTime}
+                                            onChange={(e) => handleTime(email, e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-2 shrink-0 w-full sm:w-auto">
+                                    {(appointmentStatus === "Not Approved" || appointmentStatus === "CANCELED" || appointmentStatus === "ALLDONE") && (
                                         <button
-                                            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
+                                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-[0.98]"
                                             onClick={(e) => postDate(email, e)}
                                         >
-                                            Update
+                                            <Check size={12} /> Approve
                                         </button>
+                                    )}
+                                    {appointmentStatus === "Approved" && (
+                                        <>
+                                            <button
+                                                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-[0.98]"
+                                                onClick={(e) => postDate(email, e)}
+                                            >
+                                                Update
+                                            </button>
+                                            <button
+                                                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-[0.98]"
+                                                onClick={() => closeAppointment(email)}
+                                            >
+                                                <CheckSquare size={12} /> Close
+                                            </button>
+                                        </>
+                                    )}
+                                    {(appointmentStatus === "Not Approved" || appointmentStatus === "Approved" || appointmentStatus === "ALLDONE") && (
                                         <button
-                                            className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-sm transition-all active:scale-[0.98] h-8 flex-1 md:flex-none"
-                                            onClick={() => closeAppointment(email)}
+                                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-lg px-4 py-1.5 text-xs font-bold shadow-sm transition-all"
+                                            onClick={() => cancelAppointment(email)}
                                         >
-                                            <CheckSquare size={13} /> Close
+                                            <X size={12} /> Cancel
                                         </button>
-                                    </>
-                                )}
-                                {(appointmentStatus === "Not Approved" || appointmentStatus === "Approved" || appointmentStatus === "ALLDONE") && (
-                                    <button
-                                        className="inline-flex items-center justify-center gap-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-lg px-3 py-1.5 text-[11px] sm:text-xs font-bold shadow-sm transition-all h-8 flex-1 md:flex-none"
-                                        onClick={() => cancelAppointment(email)}
-                                    >
-                                        Cancel
-                                    </button>
-                                )}
-                                <button
-                                    className="inline-flex items-center justify-center gap-1.5 bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900 rounded-lg px-3 py-1.5 text-[11px] sm:text-xs font-bold shadow-sm transition-all h-8 flex-1 md:flex-none"
-                                    onClick={() => deleteCustomer(email)}
-                                >
-                                    Delete
-                                </button>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    )}
-                </div>
+                        )}
+                    </div>
+                )}
             </div>
         );
     };
@@ -982,12 +1012,88 @@ const PatientList = ({ auth }) => {
                         {drName && <p className="text-sm md:text-sm font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 inline-block px-4 py-1.5 rounded-full">Welcome, Dr. {drName}</p>}
                     </div>
                     <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto mt-4 md:mt-0">
-                        <Link href={"/createPatient"} className="w-full sm:w-auto block flex-1 sm:flex-none">
+                        <Link href="/createPatient" className="w-full sm:w-auto block flex-1 sm:flex-none">
                             <button className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 px-5 py-2.5 rounded-xl text-sm font-semibold hover:border-emerald-200 hover:bg-emerald-50 transition-all shadow-sm">
                                 <UserPlus size={18} className="text-emerald-500" />
                                 Create Patient
                             </button>
                         </Link>
+                        {doctorData && (
+                          <div
+                            className="flex items-center gap-3 px-4 py-2 rounded-xl border shadow-sm cursor-pointer select-none transition-all duration-200"
+                            style={{
+                              background: doctorData.isActive ? '#f0fdf4' : '#f9fafb',
+                              borderColor: doctorData.isActive ? '#bbf7d0' : '#e5e7eb',
+                            }}
+                            onClick={async () => {
+                              const newStatus = !doctorData.isActive;
+                              try {
+                                const res = await fetch(`/api/doctor/isActive/${hospCode}`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ doctorId: doctorData._id, isActive: newStatus }),
+                                });
+                                if (res.ok) {
+                                  setDoctorData(prev => ({ ...prev, isActive: newStatus }));
+                                  toast.success(`Doctor is now ${newStatus ? 'active' : 'inactive'}`);
+                                } else {
+                                  const err = await res.json();
+                                  toast.error(err.message || 'Failed to update status');
+                                }
+                              } catch (e) {
+                                toast.error('Network error');
+                              }
+                            }}
+                          >
+                            {/* Status dot */}
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: doctorData.isActive ? '#16a34a' : '#9ca3af',
+                                boxShadow: doctorData.isActive ? '0 0 0 3px rgba(22,163,74,0.15)' : 'none',
+                                transition: 'all 0.3s',
+                                flexShrink: 0,
+                              }}
+                            />
+                            {/* Label */}
+                            <span style={{ fontSize: 13, fontWeight: 600, color: doctorData.isActive ? '#15803d' : '#6b7280', whiteSpace: 'nowrap', transition: 'color 0.3s' }}>
+                              {doctorData.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                            {/* Track */}
+                            <span
+                              style={{
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                width: 44,
+                                height: 24,
+                                borderRadius: 99,
+                                background: doctorData.isActive ? '#22c55e' : '#d1d5db',
+                                transition: 'background 0.3s ease',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {/* Knob */}
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: 3,
+                                  left: 3,
+                                  width: 18,
+                                  height: 18,
+                                  borderRadius: '50%',
+                                  background: '#ffffff',
+                                  boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
+                                  transform: doctorData.isActive ? 'translateX(20px)' : 'translateX(0px)',
+                                  transition: 'transform 0.3s cubic-bezier(0.4,0,0.2,1)',
+                                }}
+                              />
+                            </span>
+                          </div>
+                        )}
                         <button
                             onClick={() => setShowScheduler(true)}
                             className="w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98]"

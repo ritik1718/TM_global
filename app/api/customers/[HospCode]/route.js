@@ -41,7 +41,16 @@ export const POST = withAuth(async (req, context) => {
             );
         }
 
-        // --- Tier Limit Enforcement ---
+        // 5b. Check for existing customer with same email in this hospital
+const existingCustomer = await Customers.findOne({ email, _id: { $in: hospital.customers } });
+if (existingCustomer) {
+    return NextResponse.json(
+        { error: "Appointment already registered in this hospital. Please wait for closing before re-registering." },
+        { status: 409 }
+    );
+}
+
+// --- Tier Limit Enforcement ---
         const hospitalForm = await Hospitals.findOne({ HospCode });
         if (!hospitalForm) {
             return NextResponse.json({ message: 'Hospital details not found' }, { status: 404 });

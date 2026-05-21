@@ -297,7 +297,7 @@ function Navbar() {
                                 >
                                     Register Hospital
                                 </Link>
-                                
+
                                 <div className="pt-4 mt-2">
                                     {!session ? (
                                         <button

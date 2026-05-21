@@ -184,7 +184,7 @@ function Registration() {
             toast.dismiss(registeringToast);
 
             if (!res.ok) {
-                if (result.error?.includes('already exists')) throw new Error('Already registered here');
+                if (result.error?.includes('already exists')) throw new Error('Appointment is already registered here');
                 if (result.error?.includes('email')) throw new Error('Email in use');
                 if (result.error?.includes('phone')) throw new Error('Phone in use');
                 throw new Error(result.error || result.message || 'Failed to register');
