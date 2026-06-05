@@ -1,45 +1,47 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { QRCodeCanvas } from 'qrcode.react';
-import { Download, Link as LinkIcon, ShieldCheck, Loader2 } from 'lucide-react';
+import { Download, Link as LinkIcon, ShieldCheck, Loader2, Copy, Check } from 'lucide-react';
 import Sidebar from '@/components/AdminSidebar';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 
 const PatientQrCodes = () => {
   const { data: session, status } = useSession();
-  const { hospCode, isLoading: hospCodeLoading } = useHospCode();
+  const { hospCode, hospitalName, isLoading: hospCodeLoading } = useHospCode();
   const router = useRouter();
 
   const [origin, setOrigin] = useState('');
   const [loading, setLoading] = useState(true);
-  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [copiedPath, setCopiedPath] = useState(null);
 
   const allowedRoles = ['admin', 'doctor', 'technician', 'receptionist', 'pharmacist'];
+  const isAuthorized = !!(session?.user?.role && allowedRoles.includes(session.user.role));
 
   // Generate dynamic paths with hospCode embedded
-  const getRolePaths = () => [
-    {
-      role: 'Patient Registration',
-      path: `/hospitals/${hospCode}`, // New direct hospital link - auto selects hospital & redirects to Register
-      color: '#059669', // Green
-      description: 'Scan to Register New Patient',
-      footer: 'Hospital Registration Portal'
-    },
-    {
-      role: 'Patient Dashboard',
-      path: `/hospitals/patientprofile-redirect/${hospCode}`, // Auto selects hospital & redirects to Dashboard
-      color: '#2563EB', // Blue
-      description: 'Scan to see Appointments',
-      footer: 'Patient Information'
-    }
-  ];
+  const rolePaths = useMemo(() => {
+    if (!hospCode) return [];
+    return [
+      {
+        role: 'Patient Registration',
+        path: `/createPatient?hc=${hospCode}`, // Direct offline registration — bypasses hospitals page
+        color: '#059669', // Green
+        description: 'Scan to Register at Reception',
+        footer: 'Walk-in Registration Portal'
+      },
+      {
+        role: 'Patient Dashboard',
+        path: `/hospitals/patientprofile-redirect/${hospCode}`, // Auto selects hospital & redirects to Dashboard
+        color: '#2563EB', // Blue
+        description: 'Scan to see Appointments',
+        footer: 'Patient Information'
+      }
+    ];
+  }, [hospCode]);
 
-  const rolePaths = getRolePaths();
-
-  // 1. Handle Authentication and Authorization
+  // 1. Handle Authentication and Authorization Routing
   useEffect(() => {
     if (status === 'loading') return;
 
@@ -48,12 +50,10 @@ const PatientQrCodes = () => {
       return;
     }
 
-    if (session?.user?.role && allowedRoles.includes(session.user.role)) {
-      setIsAuthorized(true);
-    } else {
+    if (!isAuthorized) {
       router.push('/'); // Redirect if role is not allowed
     }
-  }, [status, session, router]);
+  }, [status, isAuthorized, router]);
 
   // Hospital selection check
   useEffect(() => {
@@ -71,7 +71,15 @@ const PatientQrCodes = () => {
     }
   }, []);
 
-  // Function to Generate the Composite Image (Text + QR)
+  // Copy to clipboard helper
+  const handleCopyLink = (url, role) => {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedPath(role);
+      setTimeout(() => setCopiedPath(null), 2000);
+    });
+  };
+
+  // Function to Generate a High-Resolution Composite Image (Text + QR)
   const downloadCompositeImage = (item) => {
     const canvasId = `qr-${item.role.replace(/\s+/g, '-').toLowerCase()}`;
     const qrCanvas = document.getElementById(canvasId);
@@ -81,50 +89,85 @@ const PatientQrCodes = () => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
 
-    const width = 600;
-    const height = 800;
+    // High resolution canvas for sharp printing
+    const width = 1200;
+    const height = 1600;
     canvas.width = width;
     canvas.height = height;
 
+    // Background fill
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = '#E5E7EB';
+    // Decorative Borders
+    ctx.strokeStyle = item.color;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(35, 35, width - 70, height - 70);
+
+    ctx.strokeStyle = '#F3F4F6';
     ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, width - 20, height - 20);
+    ctx.strokeRect(52, 52, width - 104, height - 104);
 
     ctx.textAlign = 'center';
 
-    ctx.fillStyle = '#111827';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(item.role, width / 2, 100);
+    // Hospital Name (if available)
+    if (hospitalName) {
+      ctx.fillStyle = '#4B5563';
+      ctx.font = 'bold 36px system-ui, -apple-system, sans-serif';
+      ctx.fillText(hospitalName.toUpperCase(), width / 2, 130);
+    }
 
+    // Role Title
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 64px system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.role, width / 2, 230);
+
+    // Description
     ctx.fillStyle = item.color;
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText(item.description, width / 2, 160);
+    ctx.font = 'bold 44px system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.description, width / 2, 320);
 
-    const qrSize = 400;
-    ctx.drawImage(qrCanvas, (width - qrSize) / 2, 220, qrSize, qrSize);
+    // QR Code Container Box
+    ctx.fillStyle = '#F9FAFB';
+    const boxSize = 840;
+    const boxX = (width - boxSize) / 2;
+    const boxY = 390;
+    ctx.fillRect(boxX, boxY, boxSize, boxSize);
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, boxY, boxSize, boxSize);
 
+    // Draw the QR Code image scaled
+    const qrSize = 740;
+    ctx.drawImage(qrCanvas, (width - qrSize) / 2, boxY + 50, qrSize, qrSize);
+
+    // Instructions
     ctx.fillStyle = '#6B7280';
-    ctx.font = '24px monospace';
-    ctx.fillText(`${origin}${item.path}`, width / 2, 680);
+    ctx.font = '500 28px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Scan QR code to access the page directly', width / 2, 1310);
 
+    // Dynamic URL
+    ctx.fillStyle = '#2563EB';
+    ctx.font = 'bold 34px system-ui, -apple-system, monospace';
+    ctx.fillText(`${origin}${item.path}`, width / 2, 1390);
+
+    // Footer Text
     ctx.fillStyle = '#111827';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(item.footer, width / 2, 730);
+    ctx.font = 'bold 40px system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.footer, width / 2, 1480);
 
+    // Trigger Download
     const pngUrl = canvas.toDataURL('image/png');
     const downloadLink = document.createElement('a');
     downloadLink.href = pngUrl;
-    downloadLink.download = `${item.role}-Poster.png`;
+    downloadLink.download = `${hospitalName ? hospitalName.replace(/\s+/g, '-') + '-' : ''}${item.role.replace(/\s+/g, '-')}-Poster.png`;
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
   };
 
   // 3. Render Loading State
-  if (status === 'loading' || loading || !isAuthorized || hospCodeLoading) {
+  if (status === 'loading' || loading || hospCodeLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
         <Loader2 className="w-10 h-10 text-blue-600 animate-spin mb-4" />
@@ -133,78 +176,101 @@ const PatientQrCodes = () => {
     );
   }
 
-  // Check if hospital is selected
-  if (!hospCode) {
-    return null; // Will redirect via useEffect
+  // Check if authorized, if not let the useEffect redirect
+  if (!isAuthorized || !hospCode) {
+    return null;
   }
 
   const userRole = session?.user?.role;
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-gray-50">
-      {/* Sidebar added for navigation consistency */}
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50/50">
+      {/* Sidebar navigation */}
       <Sidebar userRole={userRole} activePage="QR Codes" />
 
       <div className="flex-1 p-6 md:p-12">
         <div className="max-w-5xl mx-auto">
-          <div className="mb-10 text-center">
-            <div className="inline-flex items-center justify-center p-2 bg-blue-100 text-blue-700 rounded-full mb-4">
-              <ShieldCheck size={20} className="mr-2" />
-              <span className="text-xs font-bold uppercase tracking-wider">Authorized Access: {userRole}</span>
+          {/* Header section with modern background blur / backdrop card styling */}
+          <div className="mb-10 text-center bg-white border border-slate-100 rounded-3xl p-8 shadow-sm backdrop-blur-md">
+            <div className="inline-flex items-center justify-center p-2 bg-blue-50 text-blue-700 rounded-full mb-4 px-4 py-1.5 border border-blue-100/50">
+              <ShieldCheck size={16} className="mr-2 animate-pulse" />
+              <span className="text-xs font-semibold uppercase tracking-wider">Authorized Access: {userRole}</span>
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Hospital Access QR Codes</h1>
-            <p className="text-gray-500 max-w-2xl mx-auto">
-              Domain Detected: <span className="font-mono font-bold text-blue-600">{origin}</span>
-            </p>
-            <p className="text-gray-600 mt-2">
-              Hospital Code: <span className="font-mono font-bold text-green-600">{hospCode}</span>
-            </p>
+            {hospitalName && (
+              <h2 className="text-sm font-bold tracking-widest text-slate-400 uppercase mb-1">{hospitalName}</h2>
+            )}
+            <h1 className="text-3xl font-extrabold text-slate-900 mb-3 tracking-tight">Hospital Access QR Codes</h1>
+            
+            <div className="flex flex-wrap items-center justify-center gap-4 text-sm mt-4">
+              <span className="bg-slate-100/80 px-3 py-1.5 rounded-lg text-slate-600 font-medium">
+                Domain: <span className="font-mono font-semibold text-blue-600">{origin}</span>
+              </span>
+              <span className="bg-emerald-50 px-3 py-1.5 rounded-lg text-emerald-700 font-medium border border-emerald-100">
+                Hospital Code: <span className="font-mono font-bold">{hospCode}</span>
+              </span>
+            </div>
           </div>
 
+          {/* Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             {rolePaths.map((item) => {
               const fullUrl = `${origin}${item.path}`;
               const canvasId = `qr-${item.role.replace(/\s+/g, '-').toLowerCase()}`;
+              const isCopied = copiedPath === item.role;
 
               return (
-                <div key={item.role} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow duration-300 flex flex-col">
+                <div key={item.role} className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group">
 
                   <div className="p-8 flex flex-col items-center flex-grow">
-                    <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">{item.role}</h2>
-                    <p className="text-lg font-medium mb-6 text-center" style={{ color: item.color }}>
+                    <span className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-2">{item.footer}</span>
+                    <h2 className="text-2xl font-bold text-slate-800 mb-1 text-center">{item.role}</h2>
+                    <p className="text-sm font-medium mb-6 text-center" style={{ color: item.color }}>
                       {item.description}
                     </p>
 
-                    <div className="bg-white p-2 rounded-xl border border-gray-100 mb-6 shadow-sm">
+                    <div className="bg-white p-4 rounded-2xl border border-slate-100 mb-6 shadow-sm group-hover:border-slate-200 transition-colors">
                       <QRCodeCanvas
                         id={canvasId}
                         value={fullUrl}
-                        size={250}
+                        size={220}
                         level={"H"}
                         includeMargin={true}
                         fgColor={item.color}
                       />
                     </div>
 
-                    <div className="bg-gray-50 px-4 py-2 rounded text-sm text-gray-500 font-mono border border-gray-100">
+                    <div className="bg-slate-50 px-4 py-2.5 rounded-xl text-xs text-slate-500 font-mono border border-slate-100 w-full text-center overflow-x-auto whitespace-nowrap scrollbar-thin">
                       {item.path}
                     </div>
                   </div>
 
-                  <div className="p-4 border-t border-gray-100 bg-gray-50 flex gap-3">
+                  {/* Actions Footer */}
+                  <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex gap-2">
                     <button
                       onClick={() => downloadCompositeImage(item)}
-                      className="flex-1 flex items-center justify-center gap-2 bg-gray-900 hover:bg-black text-white py-3 px-4 rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow"
+                      className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white py-3 px-4 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
                     >
-                      <Download size={18} />
+                      <Download size={16} />
                       Download Poster
+                    </button>
+
+                    <button
+                      onClick={() => handleCopyLink(fullUrl, item.role)}
+                      className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${
+                        isCopied 
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600' 
+                        : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                      }`}
+                      title="Copy URL"
+                    >
+                      {isCopied ? <Check size={18} /> : <Copy size={18} />}
                     </button>
 
                     <a
                       href={fullUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-center p-3 border border-gray-300 rounded-xl hover:bg-white text-gray-700 transition-colors bg-white shadow-sm"
+                      className="flex items-center justify-center p-3 border border-slate-200 rounded-2xl hover:bg-slate-100 text-slate-600 transition-all bg-white shadow-sm active:scale-[0.95]"
                       title="Open Link"
                     >
                       <LinkIcon size={18} />
@@ -221,3 +287,4 @@ const PatientQrCodes = () => {
 };
 
 export default PatientQrCodes;
+

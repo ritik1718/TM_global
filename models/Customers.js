@@ -99,6 +99,11 @@ prescriptionPDF: {
         default: []
     },
 
+    formFilled: {
+        type: String,
+        enum: ['online', 'offline'],
+    },
+
     doctors: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Doctor',

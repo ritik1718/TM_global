@@ -1,12 +1,10 @@
 'use client';
 
-import { React, useEffect, useRef, useState, useCallback } from 'react';
+import { React, useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import Image from 'next/image';
 import { useForm } from "react-hook-form";
 import { useSession, signIn } from "next-auth/react";
 import { 
-    ChevronLeft, 
-    ChevronRight, 
     Check, 
     Upload, 
     AlertCircle, 
@@ -16,20 +14,26 @@ import {
     Phone, 
     User, 
     Activity,
-    ShieldAlert
 } from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
 import { cachedFetch } from '@/app/lib/apiCache';
 
-function CreatePatient() {
+function CreatePatientForm() {
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
     const { data: session, status } = useSession();
-    const { hospCode, isLoading: hospCodeLoading } = useHospCode();
+    const { hospCode: hookHospCode, isLoading: hospCodeLoading } = useHospCode();
     const router = useRouter();
+    const searchParams = useSearchParams();
+
+    // Support ?hc=HOSPCODE from QR code scanning flow
+    const qrHospCode = searchParams ? searchParams.get('hc') : null;
+
+    // Use hook hospCode first, fall back to QR param
+    const hospCode = hookHospCode || qrHospCode;
 
     const [imagePreview, setImagePreview] = useState('');
     const [selectedFile, setSelectedFile] = useState(null);
@@ -39,39 +43,38 @@ function CreatePatient() {
     const [isDataLoading, setIsDataLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // --- Core Logic: Token Generation ---
+    // Staff roles use token; guest/patient use their own session email
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'technician'];
+    const isStaffRole = staffRoles.includes(session?.user?.role);
+
+    // --- Core Logic: Token Generation (staff only) ---
     const generateAndSetToken = useCallback(() => {
         const randomFourDigitNumber = Math.floor(1000 + Math.random() * 9000);
         const newToken = `Token-${randomFourDigitNumber}`;
         setValue('email', newToken);
     }, [setValue]);
 
-    // Handle session and token generation
+    // Handle session and seed email field
     useEffect(() => {
         if (status === "authenticated") {
             reset(); 
             setImagePreview('');
             setSelectedFile(null);
             setSelectedDoctor(null);
-            generateAndSetToken();
+            if (isStaffRole) {
+                generateAndSetToken();
+            } else {
+                // Guest / patient — lock to their Google account email
+                setValue('email', session.user.email);
+            }
         }
-    }, [status, session, reset, generateAndSetToken]);
-
-    // Check hospital selection
-    useEffect(() => {
-        if (status === 'loading' || hospCodeLoading) return;
-        if (!hospCode && status === 'authenticated') {
-            router.push('/hospitals');
-        }
-    }, [hospCode, hospCodeLoading, status, router]);
+    }, [status, session, reset, generateAndSetToken, isStaffRole]);
 
     useEffect(() => {
         const fetchDoctors = async () => {
             if (!hospCode) return setIsDataLoading(false);
             try {
                 setIsDataLoading(true);
-                // ✅ Shared 12-hour cache — same entry used by Services, Register,
-                // all-doctors & doctor-list. Invalidated on hospital switch.
                 const data = await cachedFetch(`/api/get-doctors/${hospCode}`);
                 setDoctors(Array.isArray(data) ? data : []);
             } catch (err) {
@@ -136,7 +139,7 @@ function CreatePatient() {
 
     const addCustomerDetail = async (data) => {
         if (!selectedDoctor) return toast.error('Please select a doctor');
-        if (!hospCode) return toast.error('No hospital selected');
+        if (!hospCode) return toast.error('No hospital selected. Please scan the QR again or select a hospital.');
 
         setSubmitLoading(true);
         let newProfilePic = null;
@@ -151,7 +154,8 @@ function CreatePatient() {
             const finalFormData = {
                 ...data,
                 profilePicture: newProfilePic ? newProfilePic.secure_url : null,
-                doctorId: selectedDoctor
+                doctorId: selectedDoctor,
+                formFilled: 'offline'   // Always offline for in-person registration
             };
 
             const registeringToast = toast.loading('Registering patient...');
@@ -178,19 +182,25 @@ function CreatePatient() {
             }
 
             toast.success(result.message || 'Registration successful!');
-            
-            // Core Logic: Redirect based on role
-            if (session.user.role === 'admin') {
-                router.push("/appointments");
-            } else if (session.user.role === 'receptionist') {
-                router.push(`/receptionist/${hospCode}`);
-            }
 
-            reset();
-            setImagePreview('');
-            setSelectedFile(null);
-            setSelectedDoctor(null);
-            generateAndSetToken();
+            // Redirect based on role (staff gets sent back to their dashboard)
+            const role = session?.user?.role;
+            if (role === 'admin') {
+                router.push("/appointments");
+            } else if (role === 'receptionist') {
+                router.push(`/receptionist/${hospCode}`);
+            } else {
+                // Guests / patients: reset for another registration
+                reset();
+                setImagePreview('');
+                setSelectedFile(null);
+                setSelectedDoctor(null);
+                if (isStaffRole) {
+                    generateAndSetToken();
+                } else {
+                    setValue('email', session.user.email);
+                }
+            }
 
         } catch (error) {
             toast.error(error.message);
@@ -206,8 +216,30 @@ function CreatePatient() {
 
     // --- Render Logic ---
 
-    if (status === 'loading' || isDataLoading || hospCodeLoading) {
-        return <Loader variant="fullpage" message="Loading Form…" submessage="Preparing patient creation details." />;
+    if (status === 'loading' || (hospCodeLoading && !qrHospCode)) {
+        return <Loader variant="fullpage" message="Loading Form…" submessage="Preparing patient registration details." />;
+    }
+
+    if (status === 'unauthenticated') {
+        return (
+            <div className="min-h-screen bg-white font-sans flex items-center justify-center px-4">
+                <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 text-center max-w-sm w-full">
+                    <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500 mx-auto">
+                        <LogIn className="w-8 h-8" />
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">Sign in to Continue</h2>
+                    <p className="text-sm text-gray-500 mb-8 max-w-xs leading-relaxed mx-auto">
+                        Please sign in to register a patient.
+                    </p>
+                    <button
+                        onClick={() => signIn('google')}
+                        className="w-full px-8 py-3.5 rounded-xl bg-emerald-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-emerald-500 transition-all active:scale-[0.98] shadow-sm"
+                    >
+                        Continue with Google
+                    </button>
+                </div>
+            </div>
+        );
     }
 
     if (!hospCode) {
@@ -217,14 +249,20 @@ function CreatePatient() {
                     <div className="w-16 h-16 bg-orange-50 rounded-2xl flex items-center justify-center mx-auto mb-5 rotate-3">
                         <AlertCircle className="w-8 h-8 text-orange-500" />
                     </div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-2">Select a Hospital</h2>
-                    <p className="text-sm text-gray-500 mb-6 leading-relaxed">You need to select a hospital before creating a patient.</p>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">Select a Hospital First</h2>
+                    <p className="text-sm text-gray-500 mb-6 leading-relaxed">
+                        Please select a hospital before registering a patient.
+                    </p>
                     <button onClick={() => router.push('/hospitals')} className="w-full py-3.5 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-500 transition-colors active:scale-[0.98] shadow-sm">
                         Find Hospital
                     </button>
                 </div>
             </div>
         );
+    }
+
+    if (isDataLoading) {
+        return <Loader variant="fullpage" message="Loading Doctors…" submessage="Fetching available specialists." />;
     }
 
     if (error) {
@@ -255,40 +293,25 @@ function CreatePatient() {
                 <div className="max-w-4xl mx-auto flex items-center justify-between">
                     <div>
                         <p className="inline-block border border-emerald-200 bg-white/60 text-emerald-600 font-semibold text-[10px] px-2.5 py-0.5 rounded-full tracking-widest uppercase mb-1.5 md:mb-3">
-                            Patient Management
+                            Walk-in Registration
                         </p>
                         <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 leading-tight tracking-tight">
-                            Create New Patient
+                            Register Patient
                         </h1>
                     </div>
+                    <span className="hidden md:inline-block text-xs bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-full font-semibold">
+                        Offline · In-Person
+                    </span>
                 </div>
             </div>
             
             <main className="px-4 pt-6 md:pt-10 flex justify-center pb-12">
                 <div className="w-full max-w-4xl">
-
-                    {status !== 'authenticated' ? (
-                        <div className="mt-8 flex flex-col items-center text-center p-8 bg-gray-50 border border-gray-100 rounded-3xl">
-                            <div className="w-16 h-16 bg-white shadow-sm border border-gray-100 rounded-2xl flex items-center justify-center mb-5 text-emerald-500">
-                                <LogIn className="w-8 h-8" />
-                            </div>
-                            <h2 className="text-xl font-bold text-gray-900 mb-2">Authentication Required</h2>
-                            <p className="text-sm text-gray-500 mb-8 max-w-xs leading-relaxed">Please log in to manage patients.</p>
-                            <button onClick={() => signIn('google')} className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-emerald-500 transition-all active:scale-[0.98] shadow-sm">
-                                Continue with Google
-                            </button>
-                        </div>
-                    ) : (session.user.role !== 'admin' && session.user.role !== 'doctor' && session.user.role !== 'receptionist') ? (
-                         <div className="mt-8 flex flex-col items-center justify-center text-center p-10 border border-red-100 rounded-[2rem] bg-red-50/50">
-                            <ShieldAlert size={48} className="text-red-400 mb-4" />
-                            <h2 className="text-xl font-bold text-red-700 mb-2">Access Denied</h2>
-                            <p className="text-red-600 max-w-md">You do not have permission to create patients.</p>
-                        </div>
-                    ) : !doctors || doctors.length === 0 ? (
+                    {!doctors || doctors.length === 0 ? (
                         <div className="mt-8 text-center p-8 bg-orange-50 border border-orange-100 rounded-3xl">
                             <AlertCircle className="w-10 h-10 text-orange-500 mx-auto mb-3" />
                             <h2 className="text-lg font-bold text-gray-900 mb-1">No Doctors Available</h2>
-                            <p className="text-sm text-gray-600">Please add doctors before creating patients.</p>
+                            <p className="text-sm text-gray-600">Please add doctors before registering patients.</p>
                         </div>
                     ) : (
                         <form className="flex flex-col md:flex-row gap-8 lg:gap-12 items-start" onSubmit={handleSubmit(addCustomerDetail)}>
@@ -378,6 +401,7 @@ function CreatePatient() {
                                             <span className={`text-sm font-semibold ${watch('gender') === 'female' ? 'text-emerald-700' : 'text-gray-700'}`}>Female</span>
                                         </label>
                                     </div>
+                                    {errors.gender && <p className='text-red-500 text-xs font-medium pl-1'>{errors.gender.message}</p>}
 
                                     <div className="relative">
                                         <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
@@ -385,11 +409,26 @@ function CreatePatient() {
                                         {errors.dob && <p className='text-red-500 text-xs font-medium pl-1 mt-1'>{errors.dob.message}</p>}
                                     </div>
 
-                                    <div className="relative">
-                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 flex items-center justify-center font-bold text-xs">ID</div>
-                                        <input className={`${inputClasses} bg-gray-100 font-mono`} type='text' placeholder='Token/Email' {...register('email')} />
-                                        <p className="text-[10px] text-gray-400 mt-1 pl-1 italic">Generated automatically. Can be replaced with actual email if known.</p>
-                                    </div>
+                                    {isStaffRole ? (
+                                        // Staff: token system for walk-in patients without email
+                                        <div className="relative">
+                                            <div className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 flex items-center justify-center font-bold text-xs">ID</div>
+                                            <input className={`${inputClasses} bg-gray-100 font-mono`} type='text' placeholder='Token/Email' {...register('email')} />
+                                            <p className="text-[10px] text-gray-400 mt-1 pl-1 italic">Auto-generated token. Replace with patient's actual email if available.</p>
+                                        </div>
+                                    ) : (
+                                        // Guest / patient: locked session email
+                                        <div className="relative opacity-60">
+                                            <div className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 flex items-center justify-center font-bold">@</div>
+                                            <input
+                                                value={session?.user?.email || ''}
+                                                readOnly
+                                                className={`${inputClasses} cursor-not-allowed bg-gray-100`}
+                                                type='email'
+                                                {...register('email')}
+                                            />
+                                        </div>
+                                    )}
 
                                     <div className="relative">
                                         <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
@@ -441,7 +480,7 @@ function CreatePatient() {
                                                 <span>Registering...</span>
                                             </>
                                         ) : (
-                                            'Create Patient'
+                                            'Register Patient'
                                         )}
                                     </button>
                                 </div>
@@ -451,6 +490,14 @@ function CreatePatient() {
                 </div>
             </main>
         </div>
+    );
+}
+
+function CreatePatient() {
+    return (
+        <Suspense fallback={<Loader variant="fullpage" message="Loading Registration..." />}>
+            <CreatePatientForm />
+        </Suspense>
     );
 }
 

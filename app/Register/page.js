@@ -170,7 +170,8 @@ function Registration() {
             const finalFormData = {
                 ...data,
                 profilePicture: finalProfilePicUrl,
-                doctorId: selectedDoctor
+                doctorId: selectedDoctor,
+                formFilled: 'online'
             };
 
             const registeringToast = toast.loading('Booking appointment...');

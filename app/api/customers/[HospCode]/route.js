@@ -20,7 +20,7 @@ export const POST = withAuth(async (req, context) => {
         const data = await req.json();
         const { 
             name, email, phone, localaddress, dob, 
-            city, state, gender, doctorId, profilePicture, allergy 
+            city, state, gender, doctorId, profilePicture, allergy, formFilled 
         } = data;
 
         // 4. Validate Fields
@@ -80,7 +80,8 @@ if (existingCustomer) {
             gender,
             appointmentStatus: "Not Approved",
             profilePicture,
-            doctors: [doctorId]
+            doctors: [doctorId],
+            ...(formFilled ? { formFilled } : {})
         });
 
         const savedCustomer = await newCustomer.save();
@@ -111,4 +112,4 @@ if (existingCustomer) {
             { status: 500 }
         );
     }
-}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician','guest'] });
+}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician', 'guest', 'patient'] });
