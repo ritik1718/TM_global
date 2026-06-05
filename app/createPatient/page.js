@@ -25,7 +25,7 @@ import { cachedFetch } from '@/app/lib/apiCache';
 function CreatePatientForm() {
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
     const { data: session, status } = useSession();
-    const { hospCode: hookHospCode, isLoading: hospCodeLoading } = useHospCode();
+    const { hospCode: hookHospCode, isLoading: hospCodeLoading, updateHospCode } = useHospCode();
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -86,6 +86,27 @@ function CreatePatientForm() {
         };
         fetchDoctors();
     }, [hospCode]);
+
+    // Setup global hospCode if it's provided via QR code and different from current
+    useEffect(() => {
+        if (qrHospCode && qrHospCode !== hookHospCode && updateHospCode) {
+            const setupGlobalHospCode = async () => {
+                try {
+                    const response = await fetch(`/api/hospitals/${encodeURIComponent(qrHospCode)}`);
+                    const result = await response.json();
+                    if (result.success && result.data) {
+                        updateHospCode(qrHospCode, result.data.Hospitalname);
+                    } else {
+                        updateHospCode(qrHospCode, null);
+                    }
+                } catch (err) {
+                    updateHospCode(qrHospCode, null);
+                }
+            };
+            setupGlobalHospCode();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [qrHospCode, hookHospCode]);
 
     const handleImageChange = (e) => {
         const file = e.target.files[0];
@@ -232,7 +253,10 @@ function CreatePatientForm() {
                         Please sign in to register a patient.
                     </p>
                     <button
-                        onClick={() => signIn('google')}
+                        onClick={() => {
+                            const returnUrl = window.location.pathname + window.location.search;
+                            signIn('google', { callbackUrl: returnUrl });
+                        }}
                         className="w-full px-8 py-3.5 rounded-xl bg-emerald-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-emerald-500 transition-all active:scale-[0.98] shadow-sm"
                     >
                         Continue with Google
