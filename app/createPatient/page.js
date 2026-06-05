@@ -92,8 +92,7 @@ function CreatePatientForm() {
         if (qrHospCode && qrHospCode !== hookHospCode && updateHospCode) {
             const setupGlobalHospCode = async () => {
                 try {
-                    const response = await fetch(`/api/hospitals/${encodeURIComponent(qrHospCode)}`);
-                    const result = await response.json();
+                    const result = await cachedFetch(`/api/hospitals/${encodeURIComponent(qrHospCode)}`);
                     if (result.success && result.data) {
                         updateHospCode(qrHospCode, result.data.Hospitalname);
                     } else {

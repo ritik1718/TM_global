@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useSession, signIn } from 'next-auth/react';
 
+import { cachedFetch } from '@/app/lib/apiCache';
+
 export default function DashboardRedirectPage() {
     const params = useParams();
     const router = useRouter();
@@ -57,9 +59,8 @@ export default function DashboardRedirectPage() {
         try {
             setStatus('loading');
 
-            // Get hospital by exact HospCode using dedicated API
-            const response = await fetch(`/api/hospitals/${encodeURIComponent(hospCode)}`);
-            const result = await response.json();
+            // Get hospital by exact HospCode using dedicated API with caching
+            const result = await cachedFetch(`/api/hospitals/${encodeURIComponent(hospCode)}`);
 
             if (!result.success || !result.data) {
                 setStatus('error');
