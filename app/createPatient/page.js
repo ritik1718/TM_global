@@ -381,12 +381,23 @@ function CreatePatientForm() {
                                                             <Check className="w-3 h-3 text-white" strokeWidth={3} />
                                                         </div>
                                                     )}
-                                                    <div className="relative w-12 h-12 md:w-16 md:h-16 mx-auto rounded-full overflow-hidden mb-2 border-2 border-white shadow-sm bg-gray-50">
-                                                        <Image src={doctor.profilePicture} alt={doctor.name} fill className="object-cover" />
+                                                    <div className="relative w-12 h-12 md:w-16 md:h-16 mx-auto mb-2">
+                                                        <div className="w-full h-full rounded-full overflow-hidden border-2 border-white shadow-sm bg-gray-50 relative">
+                                                            <Image src={doctor.profilePicture} alt={doctor.name} fill className="object-cover" />
+                                                        </div>
+                                                        {doctor.isActive && (
+                                                            <span className="absolute bottom-0 right-0 md:bottom-1 md:right-0 w-3.5 h-3.5 md:w-4 md:h-4 bg-green-500 border-2 border-white rounded-full z-10" title="Active in chamber"></span>
+                                                        )}
                                                     </div>
                                                     <div className="text-center">
                                                         <h4 className="text-xs md:text-sm font-bold text-gray-900 truncate mb-0.5">{doctor.name}</h4>
-                                                        <p className="text-[9px] md:text-[10px] text-emerald-600 font-semibold uppercase tracking-wider truncate">{doctor.specialization}</p>
+                                                        <p className="text-[9px] md:text-[10px] text-emerald-600 font-semibold uppercase tracking-wider truncate mb-1.5">{doctor.specialization}</p>
+                                                        {doctor.isActive && (
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-green-50 text-green-700 border border-green-200">
+                                                                <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                                                Active in Chamber
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 </div>
                                             )
@@ -471,7 +482,7 @@ function CreatePatientForm() {
 
                                     <div className="relative">
                                         <Activity className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
-                                        <input className={inputClasses} type='text' placeholder='Allergies (if any)' {...register('allergy')} />
+                                        <input className={inputClasses} type='text' placeholder='Describe your issues and allergies' {...register('allergy')} />
                                     </div>
                                 </div>
                                 

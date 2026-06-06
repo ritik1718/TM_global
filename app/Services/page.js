@@ -43,19 +43,29 @@ const DoctorCard = ({ doctor }) => (
     <div className="group bg-white rounded-xl border border-gray-100 hover:border-emerald-200 hover:shadow-lg transition-all duration-300 overflow-hidden flex flex-col">
         {/* Card header */}
         <div className="flex items-center gap-4 p-5 bg-emerald-50/60 border-b border-emerald-100">
-            <div className="relative h-16 w-16 rounded-full overflow-hidden border-2 border-emerald-500 shrink-0">
-                <Image
-                    src={doctor.profilePicture}
-                    alt={doctor.name}
-                    fill
-                    sizes="64px"
-                    className="object-cover"
-                />
+            <div className="relative h-16 w-16 rounded-full border-2 border-emerald-500 shrink-0">
+                <div className="relative w-full h-full rounded-full overflow-hidden">
+                    <Image
+                        src={doctor.profilePicture}
+                        alt={doctor.name}
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                    />
+                </div>
+                {doctor.isActive && (
+                    <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full z-10" title="Active in chamber"></span>
+                )}
             </div>
             <div className="min-w-0">
                 <h3 className="text-base font-bold text-gray-900 truncate">{doctor.name}</h3>
-                <p className="text-emerald-600 font-semibold text-sm truncate">{doctor.specialization}</p>
-                <p className="text-xs text-gray-500 truncate">{doctor.qualification}</p>
+                <p className="text-emerald-600 font-semibold text-sm truncate mb-1">{doctor.specialization}</p>
+                {doctor.isActive && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-green-100 text-green-700 border border-green-200">
+                        <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                        Active in Chamber
+                    </span>
+                )}
             </div>
         </div>
         {/* Card body */}

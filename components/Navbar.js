@@ -37,7 +37,7 @@ function Navbar() {
                 { href: '/Services', label: 'Hospital Services' },
                 { href: '/Register', label: 'Book Appointment' },
                 { href: '/all-doctors', label: 'Doctors' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-[#019863]', hover: 'hover:bg-[#016844]', text: 'text-[#019863]',
@@ -52,7 +52,7 @@ function Navbar() {
                 { href: '/Services', label: 'Hospital Services' },
                 { href: '/Register', label: 'Book Appointment' },
                 { href: '/all-doctors', label: 'Doctors' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: guestConfig.theme
         };
@@ -61,7 +61,7 @@ function Navbar() {
             links: [
                 { href: '/owner', label: 'D.r Chamber' },
                 { href: '/Services', label: 'Hospital Services' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-blue-600', hover: 'hover:bg-blue-800', text: 'text-blue-600',
@@ -74,7 +74,7 @@ function Navbar() {
             links: [
                 { href: '/Services', label: 'Hospital Services' },
                 { href: `/technician/${hospCode}`, label: 'Technician Dashboard' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-red-600', hover: 'hover:bg-red-800', text: 'text-red-600',
@@ -87,7 +87,7 @@ function Navbar() {
             links: [
                 { href: '/Services', label: 'Hospital Services' },
                 { href: `/receptionist/${hospCode}`, label: 'Receptionist Dashboard' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-pink-500', hover: 'hover:bg-pink-500', text: 'text-pink-500',
@@ -100,7 +100,7 @@ function Navbar() {
             links: [
                 { href: '/Services', label: 'Hospital Services' },
                 { href: `/pharmacist/${hospCode}`, label: 'Pharmacist Dashboard' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-violet-600', hover: 'hover:bg-violet-800', text: 'text-violet-600',
@@ -115,7 +115,7 @@ function Navbar() {
                 { href: '/Services', label: 'Services' },
                 { href: '/owner', label: 'D.r Chamber' },
                 { href: 'https://www.register.time-matters.app/editHospital', label: 'Manage Hospital' },
-                { href: '/hospitals', label: 'Set-Hospital' }
+                { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
                 primary: 'bg-indigo-600', hover: 'hover:bg-indigo-800', text: 'text-indigo-600',
@@ -187,7 +187,8 @@ function Navbar() {
     // Minimal navbar for when no hospital is selected (matches hospitals page design)
     if (!hospCode) {
         return (
-            <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm transition-all">
+            <>
+                <header className="sticky top-0 z-[50] w-full bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm transition-all">
                 <div className="max-w-6xl mx-auto px-4 py-4">
                     <div className="flex items-center justify-between">
                         {/* Logo */}
@@ -261,8 +262,10 @@ function Navbar() {
                             </button>
                         </div>
                     </div>
+                </div>
+            </header>
 
-                    {/* Mobile Menu (Fly-out) */}
+            {/* Mobile Menu (Fly-out) */}
                     <div className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] transition-opacity duration-300 md:hidden ${menuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setMenuOpen(false)}>
                         <div
                             className={`absolute right-0 top-0 h-full w-72 bg-gradient-to-b from-white to-slate-50 shadow-2xl rounded-l-3xl transform transition-transform duration-300 ease-out flex flex-col ${menuOpen ? 'translate-x-0' : 'translate-x-full'}`}
@@ -323,10 +326,9 @@ function Navbar() {
                                     <span className="text-sm font-bold text-slate-700 text-center">Time Matters</span>
                                 </div>
                             </div>
-                        </div>
                     </div>
                 </div>
-            </header>
+            </>
         );
     }
 

@@ -20,22 +20,35 @@ const DoctorCard = ({ doctor }) => {
         >
             <div className="flex items-start gap-4 p-4 active:bg-gray-50/50">
                 {/* Avatar */}
-                <div className="relative h-16 w-16 rounded-2xl overflow-hidden border-2 border-emerald-100 shrink-0">
-                    <Image
-                        src={doctor.profilePicture || 'https://placehold.co/64x64/ECFDF5/059669?text=Dr'}
-                        alt={`Dr. ${doctor.name}`}
-                        fill
-                        sizes="64px"
-                        className="object-cover"
-                        unoptimized
-                    />
+                <div className="relative h-16 w-16 shrink-0 mb-2 sm:mb-0">
+                    <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-emerald-100">
+                        <Image
+                            src={doctor.profilePicture || 'https://placehold.co/64x64/ECFDF5/059669?text=Dr'}
+                            alt={`Dr. ${doctor.name}`}
+                            fill
+                            sizes="64px"
+                            className="object-cover"
+                            unoptimized
+                        />
+                    </div>
+                    {doctor.isActive && (
+                        <span className="absolute -bottom-1.5 -right-1.5 w-4 h-4 bg-green-500 border-2 border-white rounded-full z-10" title="Active in chamber"></span>
+                    )}
                 </div>
 
                 {/* Info summary */}
                 <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-widest mb-0.5">
-                        {doctor.specialization}
-                    </p>
+                    <div className="flex items-center gap-2 mb-0.5">
+                        <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-widest truncate">
+                            {doctor.specialization}
+                        </p>
+                        {doctor.isActive && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-green-100 text-green-700 border border-green-200 ml-auto shrink-0">
+                                <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                Active in Chamber
+                            </span>
+                        )}
+                    </div>
                     <h3 className="text-base font-bold text-gray-900 leading-tight truncate">
                         {doctor.name}
                     </h3>

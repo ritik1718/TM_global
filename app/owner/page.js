@@ -48,7 +48,12 @@ const PatientList = ({ auth }) => {
     const [hideCanceled, setHideCanceled] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
+    const [regTypeFilter, setRegTypeFilter] = useState('All');
     const [expandedCards, setExpandedCards] = useState({});
+
+    const hasPendingOffline = useMemo(() => {
+        return patients.some(p => p.formFilled === 'offline' && p.appointmentStatus === 'Not Approved');
+    }, [patients]);
 
     const toggleExpand = (email) => {
         setExpandedCards(prev => ({
@@ -341,6 +346,22 @@ const PatientList = ({ auth }) => {
             toast.error('Date and Time are required!');
             return;
         }
+
+        // Check for time clash
+        const isClash = patients.some(p => 
+            p.email !== email && 
+            p.appointmentStatus === 'Approved' && 
+            p.Pdate && p.Pdate.length > 0 && 
+            p.Ptime && p.Ptime.length > 0 && 
+            moment(p.Pdate[p.Pdate.length - 1]).format('YYYY-MM-DD') === date && 
+            p.Ptime[p.Ptime.length - 1] === time
+        );
+        
+        if (isClash) {
+            toast.warn(`Time clash detected! Another patient is already scheduled at ${time} on ${date}.`);
+            return;
+        }
+
         try {
             const res = await fetch(`/api/customerdate/${hospCode}`, {
                 method: 'POST',
@@ -437,7 +458,8 @@ const PatientList = ({ auth }) => {
         const filtered = patients.filter((p) => {
             const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.email.toLowerCase().includes(searchQuery.toLowerCase());
             const matchesStatus = statusFilter === 'All' || p.appointmentStatus === statusFilter;
-            return matchesSearch && matchesStatus;
+            const matchesRegType = regTypeFilter === 'All' || p.formFilled === regTypeFilter.toLowerCase();
+            return matchesSearch && matchesStatus && matchesRegType;
         });
         
         const today = moment().startOf('day');
@@ -448,8 +470,17 @@ const PatientList = ({ auth }) => {
         const canceledPatients = filtered.filter(p => p.appointmentStatus === "CANCELED");
         const allDonePatients = filtered.filter(p => p.appointmentStatus === "ALLDONE");
 
+        // Helper to prioritize online patients
+        const onlinePrioritySort = (a, b) => {
+            if (a.formFilled === 'online' && b.formFilled !== 'online') return -1;
+            if (a.formFilled !== 'online' && b.formFilled === 'online') return 1;
+            return 0;
+        };
+
         const todayAppointments = approvedPatients.filter(p => p.Pdate && p.Pdate.length > 0 && moment(p.Pdate[p.Pdate.length - 1]).isSame(today, 'day'))
             .sort((a, b) => {
+                const onlineSort = onlinePrioritySort(a, b);
+                if (onlineSort !== 0) return onlineSort;
                 const timeA = moment(a.Pdate[a.Pdate.length - 1] + ' ' + a.Ptime[a.Ptime.length - 1]);
                 const timeB = moment(b.Pdate[b.Pdate.length - 1] + ' ' + b.Ptime[b.Ptime.length - 1]);
                 return timeA.valueOf() - timeB.valueOf();
@@ -457,6 +488,8 @@ const PatientList = ({ auth }) => {
 
         const tomorrowAppointments = approvedPatients.filter(p => p.Pdate && p.Pdate.length > 0 && moment(p.Pdate[p.Pdate.length - 1]).isSame(tomorrow, 'day'))
             .sort((a, b) => {
+                const onlineSort = onlinePrioritySort(a, b);
+                if (onlineSort !== 0) return onlineSort;
                 const timeA = moment(a.Pdate[a.Pdate.length - 1] + ' ' + a.Ptime[a.Ptime.length - 1]);
                 const timeB = moment(b.Pdate[b.Pdate.length - 1] + ' ' + b.Ptime[b.Ptime.length - 1]);
                 return timeA.valueOf() - timeB.valueOf();
@@ -465,10 +498,17 @@ const PatientList = ({ auth }) => {
         const otherApprovedAppointments = approvedPatients.filter(p =>
             !(p.Pdate && p.Pdate.length > 0 && (moment(p.Pdate[p.Pdate.length - 1]).isSame(today, 'day') || moment(p.Pdate[p.Pdate.length - 1]).isSame(tomorrow, 'day')))
         ).sort((a, b) => {
+            const onlineSort = onlinePrioritySort(a, b);
+            if (onlineSort !== 0) return onlineSort;
             const dateA = a.Pdate && a.Pdate.length > 0 ? moment(a.Pdate[a.Pdate.length - 1]) : moment('1900-01-01');
             const dateB = b.Pdate && b.Pdate.length > 0 ? moment(b.Pdate[b.Pdate.length - 1]) : moment('1900-01-01');
             return dateA.valueOf() - dateB.valueOf();
         });
+
+        // Add priority to remaining queues
+        notApprovedPatients.sort(onlinePrioritySort);
+        canceledPatients.sort(onlinePrioritySort);
+        allDonePatients.sort(onlinePrioritySort);
 
         return {
             todayAppointments,
@@ -478,11 +518,11 @@ const PatientList = ({ auth }) => {
             canceledPatients,
             allDonePatients,
         };
-    }, [patients, searchQuery]);
+    }, [patients, searchQuery, statusFilter, regTypeFilter]);
 
     // Render patient card function
     const renderPatientCard = (item, isAppointmentSection = false) => {
-        const { name, email, phone, gender, dob, profilePicture, appointmentStatus, Pdate, Ptime, PatientDate } = item;
+        const { name, email, phone, gender, dob, profilePicture, appointmentStatus, Pdate, Ptime, PatientDate, formFilled } = item;
         const age = calculateAge(dob);
 
         const currentDateTime = dateTime[email] || {};
@@ -503,14 +543,18 @@ const PatientList = ({ auth }) => {
             appointmentStatus === 'ALLDONE'      ? 'bg-blue-50    text-blue-700    border-blue-200'    :
                                                    'bg-gray-50    text-gray-700    border-gray-200';
 
+        const isOffline = formFilled === 'offline';
+
         return (
             <div
                 key={item._id || email}
                 onClick={handleCardClick}
                 className={`group bg-white rounded-2xl border transition-all duration-200 overflow-hidden w-full cursor-pointer select-none
-                    ${isExpanded
+                    ${isOffline ? 'shadow-[0_0_12px_rgba(245,158,11,0.5)] border-amber-400' : ''}
+                    ${isExpanded && !isOffline
                         ? 'border-emerald-300 shadow-lg shadow-emerald-900/5'
-                        : 'border-gray-200 hover:border-emerald-200 hover:shadow-md hover:shadow-gray-900/5'}`}
+                        : (!isOffline ? 'hover:border-emerald-200 hover:shadow-md hover:shadow-gray-900/5' : '')}
+                    ${!isOffline && !isExpanded ? 'border-gray-200' : ''}`}
             >
                 {/* ─── Always-visible compact row ─── */}
                 <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
@@ -539,6 +583,11 @@ const PatientList = ({ auth }) => {
                             </p>
                         </Link>
                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            {isOffline && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
+                                    Offline
+                                </span>
+                            )}
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider border ${statusStyle}`}>
                                 {appointmentStatus}
                             </span>
@@ -1133,6 +1182,28 @@ const PatientList = ({ auth }) => {
                             }`}
                         >
                             {status.label}
+                        </button>
+                    ))}
+                </div>
+                
+                {/* Registration Type Filter */}
+                <div className="flex overflow-x-auto hide-scrollbar gap-2 pb-4 pt-1 mt-2 border-b border-gray-100">
+                    {[
+                        { label: 'All', value: 'All' },
+                        { label: 'Online', value: 'Online' },
+                        { label: 'Offline', value: 'Offline' }
+                    ].map((type) => (
+                        <button
+                            key={type.value}
+                            onClick={() => setRegTypeFilter(type.value)}
+                            className={`flex items-center justify-center whitespace-nowrap px-4 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition-all ${
+                                regTypeFilter === type.value
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 shadow-sm'
+                                    : 'bg-gray-50 text-gray-500 border-gray-200 hover:border-emerald-200 hover:text-emerald-600 hover:bg-emerald-50/50'
+                            }`}
+                        >
+                            {type.value === 'Offline' && hasPendingOffline && <span className="w-1.5 h-1.5 bg-amber-500 rounded-full mr-1.5 animate-pulse"></span>}
+                            {type.label}
                         </button>
                     ))}
                 </div>
