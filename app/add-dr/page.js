@@ -53,6 +53,7 @@ const DoctorForm = () => {
             specialization: '',
             experience: '',
             qualification: '',
+            fee: '',
             availability: {
                 days: [],
                 timeSlots: []
@@ -380,6 +381,19 @@ const DoctorForm = () => {
                                             placeholder="Qualification (e.g., MBBS, MD)"
                                         />
                                         {errors.qualification && <p className="text-red-500 text-xs mt-1 pl-1">{errors.qualification.message}</p>}
+                                    </div>
+
+                                    <div>
+                                        <input
+                                            type="number"
+                                            {...register('fee', {
+                                                required: 'Consultation fee is required',
+                                                min: { value: 0, message: 'Fee cannot be negative' }
+                                            })}
+                                            className={inputClasses}
+                                            placeholder="Consultation Fee (₹)"
+                                        />
+                                        {errors.fee && <p className="text-red-500 text-xs mt-1 pl-1">{errors.fee.message}</p>}
                                     </div>
                                 </div>
                             </div>

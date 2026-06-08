@@ -1,5 +1,5 @@
 import { connectdb } from '@/database/db';
-import {Customers} from '@/models/Customers'; // CHANGED: Default import (removed curly braces)
+import { Customers } from '@/models/Customers'; // CHANGED: Default import (removed curly braces)
 import HospitalData from '@/models/HospitalData';
 import Doctor from '@/models/doctors';
 import { NextResponse } from 'next/server';
@@ -18,9 +18,10 @@ export const POST = withAuth(async (req, context) => {
 
         // 3. Parse Body
         const data = await req.json();
-        const { 
-            name, email, phone, localaddress, dob, 
-            city, state, gender, doctorId, profilePicture, allergy, formFilled 
+        const {
+            name, email, phone, localaddress, dob,
+            city, state, gender, doctorId, profilePicture, allergy, formFilled,
+            razorpayOrderId, razorpayPaymentId, feePaid
         } = data;
 
         // 4. Validate Fields
@@ -42,15 +43,15 @@ export const POST = withAuth(async (req, context) => {
         }
 
         // 5b. Check for existing customer with same email in this hospital
-const existingCustomer = await Customers.findOne({ email, _id: { $in: hospital.customers } });
-if (existingCustomer) {
-    return NextResponse.json(
-        { error: "Appointment already registered in this hospital. Please wait for closing before re-registering." },
-        { status: 409 }
-    );
-}
+        const existingCustomer = await Customers.findOne({ email, _id: { $in: hospital.customers } });
+        if (existingCustomer) {
+            return NextResponse.json(
+                { error: "Appointment already registered in this hospital. Please wait for closing before re-registering." },
+                { status: 409 }
+            );
+        }
 
-// --- Tier Limit Enforcement ---
+        // --- Tier Limit Enforcement ---
         const hospitalForm = await Hospitals.findOne({ HospCode });
         if (!hospitalForm) {
             return NextResponse.json({ message: 'Hospital details not found' }, { status: 404 });
@@ -58,7 +59,7 @@ if (existingCustomer) {
 
         const currentTier = hospitalForm.tier || 'tier1';
         const maxCustomersAllowed = TIER_LIMITS[currentTier].maxCustomers;
-        
+
         if (hospital.customers.length >= maxCustomersAllowed) {
             return NextResponse.json(
                 { message: `Tier limit reached. ${currentTier} allows a maximum of ${maxCustomersAllowed} patients. Please wait for the hospital to upgrade.` },
@@ -81,7 +82,10 @@ if (existingCustomer) {
             appointmentStatus: "Not Approved",
             profilePicture,
             doctors: [doctorId],
-            ...(formFilled ? { formFilled } : {})
+            ...(formFilled ? { formFilled } : {}),
+            ...(razorpayOrderId ? { razorpayOrderId } : {}),
+            ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
+            ...(feePaid !== undefined ? { feePaid } : {})
         });
 
         const savedCustomer = await newCustomer.save();
@@ -112,4 +116,54 @@ if (existingCustomer) {
             { status: 500 }
         );
     }
-}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician', 'guest', 'patient'] });
+}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician', 'guest'] });
+
+export const PATCH = withAuth(async (req, context) => {
+    try {
+        await connectdb();
+        const { HospCode } = await context.params;
+        const data = await req.json();
+        const { email, razorpayOrderId, razorpayPaymentId, feePaid, paymentStatus } = data;
+
+        if (!email || !razorpayOrderId || !razorpayPaymentId || feePaid === undefined || !paymentStatus) {
+            return NextResponse.json(
+                { message: "Missing required payment fields" },
+                { status: 400 }
+            );
+        }
+
+        const hospital = await HospitalData.findOne({ HospCode }).populate("customers");
+        if (!hospital) {
+            return NextResponse.json({ message: "Hospital not found" }, { status: 404 });
+        }
+
+        // Make email search case-insensitive and trim
+        const normalizedEmail = email.toLowerCase().trim();
+        const customer = hospital.customers.find(cust => cust.email?.toLowerCase().trim() === normalizedEmail);
+        if (!customer) {
+            return NextResponse.json({ message: `Customer with email ${email} not found in this hospital` }, { status: 404 });
+        }
+
+        await Customers.updateOne(
+            { _id: customer._id },
+            { 
+                razorpayOrderId, 
+                razorpayPaymentId, 
+                feePaid, 
+                paymentStatus 
+            }
+        );
+
+        return NextResponse.json(
+            { message: "Payment status updated successfully", data: { paymentStatus } },
+            { status: 200 }
+        );
+
+    } catch (error) {
+        console.error("Error updating payment status:", error);
+        return NextResponse.json(
+            { message: "An error occurred while updating payment status", error: error.message },
+            { status: 500 }
+        );
+    }
+}, { allowedRoles: ['admin', 'doctor', 'receptionist', 'technician', 'guest', 'patient'], allowGuest: true });

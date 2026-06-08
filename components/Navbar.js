@@ -34,7 +34,7 @@ function Navbar() {
         const guestConfig = {
             links: [
                 { href: '/', label: 'Home' },
-                { href: '/Services', label: 'Hospital Services' },
+                { href: '/Services', label: 'Services' },
                 { href: '/Register', label: 'Book Appointment' },
                 { href: '/all-doctors', label: 'Doctors' },
                 { href: '/hospitals', label: 'Select Hospital' }
@@ -49,7 +49,7 @@ function Navbar() {
             links: [
                 { href: '/', label: 'Home' },
                 { href: '/Dashboard', label: 'Patient Profile' },
-                { href: '/Services', label: 'Hospital Services' },
+                { href: '/Services', label: 'Services' },
                 { href: '/Register', label: 'Book Appointment' },
                 { href: '/all-doctors', label: 'Doctors' },
                 { href: '/hospitals', label: 'Select Hospital' }

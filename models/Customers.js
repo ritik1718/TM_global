@@ -104,6 +104,21 @@ prescriptionPDF: {
         enum: ['online', 'offline'],
     },
 
+    razorpayOrderId: {
+        type: String,
+    },
+    razorpayPaymentId: {
+        type: String,
+    },
+    feePaid: {
+        type: Number,
+    },
+    paymentStatus: {
+        type: String,
+        enum: ['Pending', 'halfPaid', 'fullPaid'],
+        default: 'Pending',
+    },
+
     doctors: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Doctor',

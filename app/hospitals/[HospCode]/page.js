@@ -101,7 +101,7 @@ export default function HospitalRedirectPage() {
             setStatus('success');
 
             // Redirect to Register page immediately
-            router.push('/Register');
+            router.push('/createPatient');
             router.refresh();
 
         } catch (error) {

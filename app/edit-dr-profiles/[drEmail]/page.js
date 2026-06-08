@@ -98,6 +98,7 @@ const DoctorForm = ({ params }) => {
                 setValue('specialization', doctor.data.specialization);
                 setValue('experience', doctor.data.experience);
                 setValue('qualification', doctor.data.qualification);
+                setValue('fee', doctor.data.fee);
 
                 if (doctor.data.availability) {
                     setValue('availableDays', doctor.data.availability.days);
@@ -375,6 +376,10 @@ const DoctorForm = ({ params }) => {
                                 <div>
                                     <input {...register('qualification', { required: 'Qualification is required' })} className={inputClasses} placeholder="Qualification (e.g., MBBS, MD)" />
                                     {errors.qualification && <p className="text-red-500 text-xs mt-1 pl-1">{errors.qualification.message}</p>}
+                                </div>
+                                <div>
+                                    <input type="number" {...register('fee', { required: 'Consultation fee is required', min: { value: 0, message: 'Fee cannot be negative' } })} className={inputClasses} placeholder="Consultation Fee (₹)" />
+                                    {errors.fee && <p className="text-red-500 text-xs mt-1 pl-1">{errors.fee.message}</p>}
                                 </div>
                             </div>
                         </div>

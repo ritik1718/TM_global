@@ -39,14 +39,15 @@ export async function POST(request, context) {
                 specialization, 
                 experience, 
                 qualification, 
+                fee,
                 availability, 
                 profilePicture, 
                 signature 
             } = data;
 
-            if (!name || !email || !phone || !specialization || !experience || !qualification || !availability || !profilePicture || !signature) {
+            if (!name || !email || !phone || !specialization || !experience || !qualification || !fee || !availability || !profilePicture || !signature) {
                 return NextResponse.json(
-                    { success: false, message: 'All fields, including profile picture and signature, are required' },
+                    { success: false, message: 'All fields, including fee, profile picture and signature, are required' },
                     { status: 400 }
                 );
             }

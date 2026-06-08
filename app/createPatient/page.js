@@ -41,6 +41,9 @@ function CreatePatientForm() {
     const [doctors, setDoctors] = useState([]);
     const [selectedDoctor, setSelectedDoctor] = useState(null);
     const [isDataLoading, setIsDataLoading] = useState(true);
+    const [showPaymentModal, setShowPaymentModal] = useState(false);
+    const [pendingPaymentData, setPendingPaymentData] = useState(null);
+    const carouselRef = useRef(null);
     const [error, setError] = useState(null);
 
     // Staff roles use token; guest/patient use their own session email
@@ -157,6 +160,16 @@ function CreatePatientForm() {
         }
     };
 
+    const loadRazorpayScript = () => {
+        return new Promise((resolve) => {
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+    };
+
     const addCustomerDetail = async (data) => {
         if (!selectedDoctor) return toast.error('Please select a doctor');
         if (!hospCode) return toast.error('No hospital selected. Please scan the QR again or select a hospital.');
@@ -178,7 +191,10 @@ function CreatePatientForm() {
                 formFilled: 'offline'   // Always offline for in-person registration
             };
 
-            const registeringToast = toast.loading('Registering patient...');
+            const isTier5 = !!process.env.NEXT_PUBLIC_TIER5_HOSPCODE;
+
+            // Step 1: Always register the patient first
+            const registeringToast = toast.loading(isTier5 ? 'Saving appointment...' : 'Registering patient...');
             const res = await fetch(`/api/customers/${hospCode}`, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
@@ -201,32 +217,165 @@ function CreatePatientForm() {
                 throw new Error(result.error || result.message || 'Failed to register');
             }
 
-            toast.success(result.message || 'Registration successful!');
+            if (isTier5) {
+                // Show payment modal instead of opening Razorpay directly
+                setPendingPaymentData({ ...data, email: data.email });
+                setShowPaymentModal(true);
+                setSubmitLoading(false);
 
-            // Redirect based on role (staff gets sent back to their dashboard)
-            const role = session?.user?.role;
-            if (role === 'admin') {
-                router.push("/appointments");
-            } else if (role === 'receptionist') {
-                router.push(`/receptionist/${hospCode}`);
             } else {
-                // Guests / patients: reset for another registration
-                reset();
-                setImagePreview('');
-                setSelectedFile(null);
-                setSelectedDoctor(null);
-                if (isStaffRole) {
-                    generateAndSetToken();
-                } else {
-                    setValue('email', session.user.email);
-                }
+                // --- STANDARD FLOW (NON-TIER 5) ---
+                toast.success(result.message || 'Registration successful!');
+                handlePostSubmitRouting();
+                setSubmitLoading(false);
             }
 
         } catch (error) {
             toast.error(error.message);
             if (newProfilePic) await deleteFromCloudinary(newProfilePic.public_id);
-        } finally {
             setSubmitLoading(false);
+        }
+    };
+
+    const handlePaymentSelection = async (paymentType) => {
+        setShowPaymentModal(false);
+        setSubmitLoading(true);
+
+        const data = pendingPaymentData;
+
+        try {
+            const rzRes = await loadRazorpayScript();
+            if (!rzRes) throw new Error("Razorpay SDK failed to load. Are you online?");
+
+            const creatingOrderToast = toast.loading('Initializing secure payment...');
+            const orderRes = await fetch('/api/create-razorpay-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ doctorId: selectedDoctor, paymentType })
+            });
+            
+            const orderData = await orderRes.json();
+            toast.dismiss(creatingOrderToast);
+
+            if (!orderRes.ok) throw new Error(orderData.message || 'Failed to initialize payment');
+
+            let paymentSucceeded = false;
+
+            const deleteAppointment = async () => {
+                if (paymentSucceeded) return;
+                try {
+                    await fetch(`/api/cancleAppointment/${hospCode}/${data.email}`, { method: 'POST' });
+                } catch (e) {
+                    console.error('Failed to cancel abandoned appointment', e);
+                }
+            };
+
+            const timeoutId = setTimeout(() => {
+                if (!paymentSucceeded) {
+                    deleteAppointment();
+                    toast.error("Payment session expired (5 mins). Appointment canceled.");
+                    window.location.reload();
+                }
+            }, 5 * 60 * 1000);
+
+            const handleBeforeUnload = (e) => {
+                if (!paymentSucceeded) {
+                    navigator.sendBeacon(`/api/cancleAppointment/${hospCode}/${data.email}`);
+                }
+            };
+            window.addEventListener('beforeunload', handleBeforeUnload);
+
+            const options = {
+                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID, 
+                amount: orderData.amount, 
+                currency: orderData.currency,
+                name: "Time Matters Clinic",
+                description: paymentType === 'full' ? "Full Consultation Fee" : "Advance Booking Fee (50%)",
+                order_id: orderData.orderId,
+                handler: async function (response) {
+                    paymentSucceeded = true;
+                    clearTimeout(timeoutId);
+                    window.removeEventListener('beforeunload', handleBeforeUnload);
+
+                    const updatingToast = toast.loading('Verifying payment...');
+                    try {
+                        const patchRes = await fetch(`/api/customers/${hospCode}`, {
+                            method: 'PATCH',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({
+                                email: data.email,
+                                razorpayOrderId: response.razorpay_order_id,
+                                razorpayPaymentId: response.razorpay_payment_id,
+                                feePaid: orderData.amount / 100,
+                                paymentStatus: paymentType === 'full' ? 'fullPaid' : 'halfPaid'
+                            })
+                        });
+
+                        const patchData = await patchRes.json();
+
+                        if (!patchRes.ok) {
+                            toast.error(patchData.message || 'Failed to update payment status.');
+                        } else {
+                            toast.success('Registration and payment successful!');
+                        }
+
+                        toast.dismiss(updatingToast);
+                        handlePostSubmitRouting();
+
+                    } catch (patchError) {
+                        toast.dismiss(updatingToast);
+                        toast.error('Failed to verify payment status.');
+                    }
+                },
+                modal: {
+                    ondismiss: function() {
+                        if (!paymentSucceeded) {
+                            deleteAppointment();
+                            clearTimeout(timeoutId);
+                            window.removeEventListener('beforeunload', handleBeforeUnload);
+                            toast.error('Payment canceled. Your appointment request has been removed.');
+                            setSubmitLoading(false);
+                            setPendingPaymentData(null);
+                        }
+                    }
+                },
+                prefill: {
+                    name: data.name,
+                    email: data.email,
+                    contact: data.phone
+                },
+                theme: { color: "#019863" }
+            };
+
+            const paymentObject = new window.Razorpay(options);
+            paymentObject.on('payment.failed', function (response) {
+                toast.error(`Payment failed: ${response.error.description}`);
+            });
+            paymentObject.open();
+            setTimeout(() => setSubmitLoading(false), 1000);
+
+        } catch (error) {
+            toast.error(error.message);
+            setSubmitLoading(false);
+        }
+    };
+
+    const handlePostSubmitRouting = () => {
+        const role = session?.user?.role;
+        if (role === 'admin') {
+            router.push("/appointments");
+        } else if (role === 'receptionist') {
+            router.push(`/receptionist/${hospCode}`);
+        } else {
+            reset();
+            setImagePreview('');
+            setSelectedFile(null);
+            setSelectedDoctor(null);
+            if (isStaffRole) {
+                generateAndSetToken();
+            } else {
+                setValue('email', session?.user?.email);
+            }
         }
     };
 
@@ -391,7 +540,12 @@ function CreatePatientForm() {
                                                     </div>
                                                     <div className="text-center">
                                                         <h4 className="text-xs md:text-sm font-bold text-gray-900 truncate mb-0.5">{doctor.name}</h4>
-                                                        <p className="text-[9px] md:text-[10px] text-emerald-600 font-semibold uppercase tracking-wider truncate mb-1.5">{doctor.specialization}</p>
+                                                        <p className="text-[9px] md:text-[10px] text-emerald-600 font-semibold uppercase tracking-wider truncate mb-1">{doctor.specialization}</p>
+                                                        {doctor.fee && (
+                                                            <p className="text-[9px] md:text-[10px] text-gray-500 font-medium mb-1">
+                                                                Fee: <span className="font-bold text-gray-700">₹{doctor.fee}</span>
+                                                            </p>
+                                                        )}
                                                         {doctor.isActive && (
                                                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-green-50 text-green-700 border border-green-200">
                                                                 <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
@@ -503,6 +657,21 @@ function CreatePatientForm() {
                                 `}</style>
 
                                 <div className="pt-8 pb-4 bottom-0 sticky md:static md:mt-auto md:pb-0 z-10 bg-gradient-to-t from-white via-white md:bg-none to-transparent">
+                                    {/* Payment Summary - Tier 5 only */}
+                                    {process.env.NEXT_PUBLIC_TIER5_HOSPCODE && selectedDoctor && (() => {
+                                        const doc = doctors.find(d => d._id === selectedDoctor);
+                                        if (!doc?.fee) return null;
+                                        const halfFee = doc.fee / 2;
+                                        return (
+                                            <div className="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                                                <div>
+                                                    <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider">Advance Payment Required</p>
+                                                    <p className="text-[11px] text-amber-600 mt-0.5">50% of ₹{doc.fee} consultation fee</p>
+                                                </div>
+                                                <p className="text-2xl font-extrabold text-amber-700">₹{halfFee}</p>
+                                            </div>
+                                        );
+                                    })()}
                                     <button 
                                         className="w-full h-14 md:h-16 rounded-xl md:rounded-2xl shadow-lg shadow-emerald-600/20 bg-emerald-600 text-white font-bold text-base md:text-lg hover:bg-emerald-500 hover:shadow-xl transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2" 
                                         type='submit' 
@@ -511,8 +680,10 @@ function CreatePatientForm() {
                                         {submitLoading ? (
                                             <>
                                                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                                <span>Registering...</span>
+                                                <span>Processing...</span>
                                             </>
+                                        ) : process.env.NEXT_PUBLIC_TIER5_HOSPCODE ? (
+                                            'Pay & Register Patient'
                                         ) : (
                                             'Register Patient'
                                         )}
@@ -522,6 +693,76 @@ function CreatePatientForm() {
                         </form>
                     )}
                 </div>
+
+                {/* PAYMENT MODAL */}
+                {showPaymentModal && pendingPaymentData && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+                        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+                            <div className="flex justify-between items-start mb-4">
+                                <h3 className="text-xl font-bold text-gray-900">Choose Payment Option</h3>
+                            </div>
+                            
+                            <div className="space-y-4 mb-6 text-sm text-gray-600">
+                                <p className="font-semibold text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                                    You have 5 minutes to complete the payment or your appointment request will be automatically removed.
+                                </p>
+                                
+                                <div className="space-y-3">
+                                    <div className="flex gap-3 items-start bg-gray-50 p-3 rounded-xl border border-gray-100">
+                                        <div className="mt-0.5"><AlertCircle size={18} className="text-emerald-600" /></div>
+                                        <div>
+                                            <p className="font-semibold text-gray-900 mb-1">Half Payment (50%)</p>
+                                            <p className="text-xs">Secure your appointment and send your details to the doctor. The remaining balance must be paid at the clinic after approval.</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex gap-3 items-start bg-gray-50 p-3 rounded-xl border border-gray-100">
+                                        <div className="mt-0.5"><Check size={18} className="text-emerald-600" /></div>
+                                        <div>
+                                            <p className="font-semibold text-gray-900 mb-1">Full Payment (100%)</p>
+                                            <p className="text-xs">Pay the complete fee in a single step now.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <p className="text-xs text-center text-gray-500 font-medium">
+                                    Note: Cancellations are non-refundable.
+                                </p>
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                <button
+                                    onClick={() => handlePaymentSelection('full')}
+                                    disabled={submitLoading}
+                                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-600/20 active:scale-[0.98]"
+                                >
+                                    Pay Full (100%)
+                                </button>
+                                <button
+                                    onClick={() => handlePaymentSelection('half')}
+                                    disabled={submitLoading}
+                                    className="w-full py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-bold transition-all active:scale-[0.98]"
+                                >
+                                    Pay Half (50%)
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setShowPaymentModal(false);
+                                        // Also trigger deletion since they explicitly cancelled
+                                        fetch(`/api/cancleAppointment/${hospCode}/${pendingPaymentData.email}`, { method: 'POST' });
+                                        toast.error("Payment canceled. Appointment removed.");
+                                        setPendingPaymentData(null);
+                                        setSubmitLoading(false);
+                                    }}
+                                    disabled={submitLoading}
+                                    className="w-full py-2 text-gray-500 hover:text-gray-700 font-medium text-sm transition-colors mt-2"
+                                >
+                                    Cancel & Go Back
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         </div>
     );

@@ -32,6 +32,11 @@ const doctorSchema = new mongoose.Schema({
     required: true,
     min: 0,
   },
+  fee: {
+    type: Number,
+    required: true,
+    default: 500, // Optional default to prevent crashes with old data
+  },
   qualification: {
     type: String,
     required: true,

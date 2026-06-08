@@ -68,11 +68,11 @@ export const authOptions = {
         // Check if user has a saved hospCode in localStorage (client-side)
         // Note: We can't access localStorage here, but the client will handle it
         
-        // Check environment variable (single hospital mode)
-        const envHospCode = process.env.NEXT_PUBLIC_HOSPCODE;
+        // Check environment variable (single hospital mode / tier 5)
+        const envHospCode = process.env.NEXT_PUBLIC_TIER5_HOSPCODE;
         
         if (envHospCode) {
-          console.log(`NextAuth JWT Callback: Using ENV hospCode: ${envHospCode}`);
+          console.log(`NextAuth JWT Callback: Using ENV/Tier5 hospCode: ${envHospCode}`);
           token.hospCode = envHospCode;
           const userRole = await determineUserRole(user.email, envHospCode);
           token.role = userRole;
@@ -127,10 +127,10 @@ export const authOptions = {
       }
       // No hospCode - check ENV
       else {
-        const envHospCode = process.env.NEXT_PUBLIC_HOSPCODE;
+        const envHospCode = process.env.NEXT_PUBLIC_TIER5_HOSPCODE;
         
         if (envHospCode) {
-          console.log(`NextAuth JWT Callback: Using ENV hospCode: ${envHospCode}`);
+          console.log(`NextAuth JWT Callback: Using ENV/Tier5 hospCode: ${envHospCode}`);
           await connectdb();
           const userRole = await determineUserRole(userEmailToLookup, envHospCode);
           token.role = userRole;

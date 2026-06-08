@@ -522,7 +522,7 @@ const PatientList = ({ auth }) => {
 
     // Render patient card function
     const renderPatientCard = (item, isAppointmentSection = false) => {
-        const { name, email, phone, gender, dob, profilePicture, appointmentStatus, Pdate, Ptime, PatientDate, formFilled } = item;
+        const { name, email, phone, gender, dob, profilePicture, appointmentStatus, Pdate, Ptime, PatientDate, formFilled, paymentStatus, feePaid } = item;
         const age = calculateAge(dob);
 
         const currentDateTime = dateTime[email] || {};
@@ -607,6 +607,12 @@ const PatientList = ({ auth }) => {
                                     📅 {PatientDate.map(d => moment(d).format('DD MMM')).join(', ')}
                                 </span>
                             )}
+                            {/* Payment Status pill for Tier 5 */}
+                            {process.env.NEXT_PUBLIC_TIER5_HOSPCODE && paymentStatus && paymentStatus !== 'Pending' && (
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase font-bold tracking-wider border ${paymentStatus === 'fullPaid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                    {paymentStatus === 'fullPaid' ? 'Full Paid' : 'Half Paid'}
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -660,6 +666,14 @@ const PatientList = ({ auth }) => {
                                 <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                                     <Clock size={11} className="text-emerald-500" />
                                     {moment(displayDate).format('DD MMM YYYY')} · {displayTime}
+                                </span>
+                            )}
+                            {process.env.NEXT_PUBLIC_TIER5_HOSPCODE && paymentStatus && paymentStatus !== 'Pending' && (
+                                <span className="flex items-center gap-1.5 font-semibold text-xs ml-auto">
+                                    <span className="text-gray-400">💳 Paid:</span>
+                                    <span className={paymentStatus === 'fullPaid' ? 'text-emerald-600' : 'text-amber-600'}>
+                                        ₹{feePaid || 0} ({paymentStatus === 'fullPaid' ? 'Full' : 'Half'})
+                                    </span>
                                 </span>
                             )}
                         </div>

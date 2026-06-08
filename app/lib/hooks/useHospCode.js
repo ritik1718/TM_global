@@ -17,6 +17,27 @@ export function useHospCode() {
             return;
         }
 
+        // ✅ Tier 5 / Single Hospital Mode: Force hospCode from env if available
+        const envHospCode = process.env.NEXT_PUBLIC_TIER5_HOSPCODE;
+        if (envHospCode) {
+            console.log('useHospCode: Tier 5 detected, using ENV hospCode:', envHospCode);
+            setHospCode(envHospCode);
+            
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('selectedHospCode', envHospCode);
+                const storedName = localStorage.getItem('selectedHospitalName');
+                setHospitalName(storedName);
+            }
+            
+            // Sync with session if user is logged in but doesn't have the right hospCode yet
+            if (session?.user && session.user.hospCode !== envHospCode) {
+                update({ hospCode: envHospCode });
+            }
+            
+            setIsLoading(false);
+            return;
+        }
+
         // ✅ Priority 1: User logged in with hospCode in JWT session
         if (session?.user?.hospCode) {
             console.log('useHospCode: Using JWT hospCode:', session.user.hospCode);

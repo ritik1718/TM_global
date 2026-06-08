@@ -26,10 +26,10 @@ const PatientQrCodes = () => {
     return [
       {
         role: 'Patient Registration',
-        path: `/createPatient?hc=${hospCode}`, // Direct offline registration — bypasses hospitals page
+        path: `/hospitals/${hospCode}`, // New direct hospital link - auto selects hospital & redirects to Register
         color: '#059669', // Green
-        description: 'Scan to Register at Reception',
-        footer: 'Walk-in Registration Portal'
+        description: 'Scan to Register New Patient',
+        footer: 'Hospital Registration Portal'
       },
       {
         role: 'Patient Dashboard',
@@ -200,7 +200,7 @@ const PatientQrCodes = () => {
               <h2 className="text-sm font-bold tracking-widest text-slate-400 uppercase mb-1">{hospitalName}</h2>
             )}
             <h1 className="text-3xl font-extrabold text-slate-900 mb-3 tracking-tight">Hospital Access QR Codes</h1>
-            
+
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm mt-4">
               <span className="bg-slate-100/80 px-3 py-1.5 rounded-lg text-slate-600 font-medium">
                 Domain: <span className="font-mono font-semibold text-blue-600">{origin}</span>
@@ -256,11 +256,10 @@ const PatientQrCodes = () => {
 
                     <button
                       onClick={() => handleCopyLink(fullUrl, item.role)}
-                      className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${
-                        isCopied 
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600' 
-                        : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
-                      }`}
+                      className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${isCopied
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                          : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                        }`}
                       title="Copy URL"
                     >
                       {isCopied ? <Check size={18} /> : <Copy size={18} />}

@@ -7,11 +7,13 @@ import moment from 'moment'
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 // Importing necessary icons from lucide-react
-import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, CalendarPlus, CalendarX2, ArrowRight, UserCircle, MapPin, Phone, Mail, Activity, Lock, Clock } from 'lucide-react';
+import { Calendar, XCircle, FileClock, History, Check, Pencil, Download, Ban, CalendarPlus, CalendarX2, ArrowRight, UserCircle, MapPin, Phone, Mail, Activity, Lock, Clock, CreditCard, ShieldCheck, AlertTriangle } from 'lucide-react';
 import GenerateReport from '@/components/generateReport';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
 import { cachedFetch, invalidatePatientCache } from '@/app/lib/apiCache';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 // --- Reusable Appointment Status Component ---
 const AppointmentStatus = ({ status }) => {
@@ -119,6 +121,153 @@ const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patient
     );
 };
 
+// --- Payment Banner for halfPaid patients ---
+const PaymentBanner = ({ patientInfo, hospCode, onPaymentSuccess }) => {
+    const [paying, setPaying] = useState(false);
+
+    const loadRazorpayScript = () => new Promise((resolve) => {
+        if (window.Razorpay) return resolve(true);
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+    });
+
+    const handleRemainingPayment = async () => {
+        setPaying(true);
+        try {
+            const rzRes = await loadRazorpayScript();
+            if (!rzRes) throw new Error('Razorpay SDK failed to load.');
+
+            // Get doctor to determine fee
+            const doctorId = patientInfo.doctors?.[0]?._id || patientInfo.doctors?.[0];
+            if (!doctorId) throw new Error('No doctor assigned. Cannot process payment.');
+
+            // Create full-payment order (remaining 50%)
+            const orderRes = await fetch('/api/create-razorpay-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ doctorId: doctorId.toString(), paymentType: 'half' }) // pay remaining half
+            });
+            const orderData = await orderRes.json();
+            if (!orderRes.ok) throw new Error(orderData.message || 'Failed to create order');
+
+            const options = {
+                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+                amount: orderData.amount,
+                currency: orderData.currency,
+                name: 'Time Matters Clinic',
+                description: 'Remaining Balance — Final Payment',
+                order_id: orderData.orderId,
+                handler: async function (response) {
+                    const updatingToast = toast.loading('Verifying payment...');
+                    try {
+                        const patchRes = await fetch(`/api/customers/${hospCode}`, {
+                            method: 'PATCH',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({
+                                email: patientInfo.email,
+                                razorpayOrderId: response.razorpay_order_id,
+                                razorpayPaymentId: response.razorpay_payment_id,
+                                feePaid: (patientInfo.feePaid || 0) + orderData.amount / 100,
+                                paymentStatus: 'fullPaid'
+                            })
+                        });
+                        const patchData = await patchRes.json();
+                        toast.dismiss(updatingToast);
+                        if (!patchRes.ok) {
+                            toast.error(patchData.message || 'Payment verified but failed to update. Contact support.');
+                        } else {
+                            toast.success('🎉 Full payment done! Your appointment is fully confirmed.');
+                            invalidatePatientCache(hospCode, patientInfo.email);
+                            onPaymentSuccess();
+                        }
+                    } catch (e) {
+                        toast.dismiss(updatingToast);
+                        toast.error('Failed to verify payment. Please contact support.');
+                    }
+                },
+                modal: { ondismiss: () => setPaying(false) },
+                prefill: {
+                    name: patientInfo.name,
+                    email: patientInfo.email,
+                    contact: patientInfo.phone
+                },
+                theme: { color: '#019863' }
+            };
+
+            const paymentObject = new window.Razorpay(options);
+            paymentObject.on('payment.failed', (r) => {
+                toast.error(`Payment failed: ${r.error.description}`);
+                setPaying(false);
+            });
+            paymentObject.open();
+            setTimeout(() => setPaying(false), 1000);
+        } catch (err) {
+            toast.error(err.message);
+            setPaying(false);
+        }
+    };
+
+    return (
+        <div className="mb-6 rounded-[2rem] overflow-hidden border border-amber-200 shadow-sm">
+            {/* Top info strip */}
+            <div className="bg-amber-50 px-6 py-4 border-b border-amber-200 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                    <p className="text-sm font-bold text-amber-800">Half Payment Received — Balance Pending</p>
+                    <p className="text-xs text-amber-600 mt-0.5">Amount paid so far: <span className="font-bold">₹{patientInfo.feePaid || 0}</span></p>
+                </div>
+                <span className="ml-auto text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300 px-2.5 py-1 rounded-full uppercase tracking-wider">halfPaid</span>
+            </div>
+
+            {/* Body */}
+            <div className="bg-white px-6 py-5 space-y-5">
+                {/* Info cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex gap-3 items-start bg-emerald-50 p-4 rounded-2xl border border-emerald-100">
+                        <ShieldCheck className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 mb-0.5">Your appointment is approved! 🎉</p>
+                            <p className="text-xs text-gray-500 leading-relaxed">Your time slot will be fixed by the doctor. To confirm your visit, please complete the remaining payment.</p>
+                        </div>
+                    </div>
+                    <div className="flex gap-3 items-start bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                        <CreditCard className="w-5 h-5 text-gray-400 mt-0.5 shrink-0" />
+                        <div>
+                            <p className="text-sm font-bold text-gray-900 mb-0.5">Two Options Available</p>
+                            <p className="text-xs text-gray-500 leading-relaxed">
+                                <span className="font-semibold text-emerald-700">Pay now online</span> and walk in ready, or pay the remaining balance <span className="font-semibold text-gray-700">at the hospital</span> before meeting the doctor.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Warning note */}
+                <p className="text-xs text-gray-400 text-center">
+                    ⚠️ The doctor will only give you their time after full payment is received — either online or at the counter.
+                </p>
+
+                {/* CTA */}
+                <button
+                    onClick={handleRemainingPayment}
+                    disabled={paying}
+                    className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-bold text-base transition-all shadow-lg shadow-emerald-600/20 active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2"
+                >
+                    {paying ? (
+                        <><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /><span>Processing...</span></>
+                    ) : (
+                        <><CreditCard className="w-5 h-5" /><span>Pay Remaining Balance Online</span></>
+                    )}
+                </button>
+            </div>
+        </div>
+    );
+};
+
 // --- Main Dashboard Component for Patients ---
 const Dashboard = () => {
   const { data: session, status } = useSession();
@@ -130,7 +279,8 @@ const Dashboard = () => {
     name: '', gender: '', dob: '', notRegistered: false,
     appointmentStatus: "", profilePicture: "", phone: '', email: '',
     localaddress: '', city: '', state: '', allergy: '', patientDR: '',
-    patientDates: [], prescriptionPDF: [], doctors: []
+    patientDates: [], prescriptionPDF: [], doctors: [],
+    paymentStatus: '', feePaid: 0
   });
   const [age, setAge] = useState("");
   const [patientDate, setPatientdate] = useState("");
@@ -387,6 +537,32 @@ const Dashboard = () => {
                              </div>
                          </div>
                      )}
+
+                     {/* Half-paid payment banner — only on Tier5 + halfPaid + Approved */}
+                     {process.env.NEXT_PUBLIC_TIER5_HOSPCODE &&
+                      patientInfo.paymentStatus === 'halfPaid' &&
+                      patientInfo.appointmentStatus === 'Approved' && (
+                         <PaymentBanner
+                             patientInfo={patientInfo}
+                             hospCode={hospCode}
+                             onPaymentSuccess={() => window.location.reload()}
+                         />
+                     )}
+
+                     {/* fullPaid success badge */}
+                     {process.env.NEXT_PUBLIC_TIER5_HOSPCODE &&
+                      patientInfo.paymentStatus === 'fullPaid' && (
+                         <div className="mb-6 flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-[2rem] px-6 py-4">
+                             <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+                                 <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                             </div>
+                             <div>
+                                 <p className="text-sm font-bold text-emerald-800">Full Payment Received ✅</p>
+                                 <p className="text-xs text-emerald-600 mt-0.5">Total paid: ₹{patientInfo.feePaid || 0}. You're all set — just show up at your appointment!</p>
+                             </div>
+                             <span className="ml-auto text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1 rounded-full uppercase tracking-wider">fullPaid</span>
+                         </div>
+                     )}
                      
                      <AppointmentStatus status={patientInfo.appointmentStatus} />
                      <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
@@ -499,6 +675,7 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+      <ToastContainer position="bottom-center" autoClose={4000} hideProgressBar theme="light" />
     </div>
   );
 };
