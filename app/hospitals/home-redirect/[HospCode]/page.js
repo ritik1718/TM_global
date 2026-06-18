@@ -1,0 +1,206 @@
+// Dynamic Hospital Selection Page for Home
+// URL: /hospitals/home-redirect/[HospCode]
+// Automatically selects hospital and redirects to /
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+
+export default function HomeRedirectPage() {
+    const params = useParams();
+    const router = useRouter();
+    const { data: session, status: sessionStatus, update } = useSession();
+
+    const [status, setStatus] = useState('loading'); // 'loading', 'success', 'error'
+    const [hospitalName, setHospitalName] = useState('');
+    const [errorMessage, setErrorMessage] = useState('');
+    const [hospitalData, setHospitalData] = useState(null);
+
+    useEffect(() => {
+        const hospCode = params?.HospCode;
+
+        if (!hospCode) {
+            setStatus('error');
+            setErrorMessage('No hospital code provided');
+            return;
+        }
+
+        // Clear existing hospital data from localStorage
+        localStorage.removeItem('selectedHospCode');
+        localStorage.removeItem('selectedHospitalName');
+
+        findAndSelectHospital(hospCode);
+    }, [params]);
+
+    // Handle session changes
+    useEffect(() => {
+        if (!hospitalData) return;
+        if (sessionStatus === 'loading') return;
+
+        if (status === 'loading') {
+            proceedWithRedirect(hospitalData);
+        }
+    }, [sessionStatus, hospitalData, status]);
+
+    const findAndSelectHospital = async (hospCode) => {
+        try {
+            setStatus('loading');
+
+            const response = await fetch(`/api/hospitals/${encodeURIComponent(hospCode)}`);
+            const result = await response.json();
+
+            if (!result.success || !result.data) {
+                setStatus('error');
+                setErrorMessage('Hospital not found. Please check the code and try again.');
+                return;
+            }
+
+            const hospital = result.data;
+            setHospitalName(hospital.Hospitalname);
+            setHospitalData(hospital);
+
+            // Store NEW hospital data in localStorage
+            localStorage.setItem('selectedHospCode', hospital.HospCode);
+            localStorage.setItem('selectedHospitalName', hospital.Hospitalname);
+
+        } catch (error) {
+            console.error('Error finding hospital:', error);
+            setStatus('error');
+            setErrorMessage('Something went wrong. Please try again.');
+        }
+    };
+
+    const proceedWithRedirect = async (hospital) => {
+        try {
+            if (status === 'success') return;
+
+            // Update session with NEW hospital code (if logged in)
+            if (sessionStatus === 'authenticated' && session?.user) {
+                try {
+                    const setHospResponse = await fetch('/api/auth/set-hospital', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ hospCode: hospital.HospCode }),
+                    });
+
+                    if (setHospResponse.ok) {
+                        await update({ hospCode: hospital.HospCode });
+                    }
+                } catch (err) {
+                    console.log('Session update skipped:', err);
+                }
+            }
+
+            setStatus('success');
+
+            // Redirect to Home page immediately
+            router.push('/');
+            router.refresh();
+
+        } catch (error) {
+            console.error('Error during redirect:', error);
+            setStatus('error');
+            setErrorMessage('Something went wrong. Please try again.');
+        }
+    };
+
+    return (
+        <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FAFDF7' }}>
+            <div className="max-w-md w-full mx-4">
+                <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+
+                    {/* Loading State */}
+                    {status === 'loading' && (
+                        <>
+                            <div className="w-16 h-16 mx-auto mb-6 relative">
+                                <div className="absolute inset-0 rounded-full border-4 border-purple-100"></div>
+                                <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-purple-600 animate-spin"></div>
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <h1 className="text-xl font-semibold text-gray-900 mb-2">
+                                Connecting to Hospital
+                            </h1>
+                            <p className="text-gray-500 mb-4">
+                                Looking up <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-purple-700">{params?.HospCode}</span>
+                            </p>
+                            <div className="flex items-center justify-center gap-1.5">
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Success State */}
+                    {status === 'success' && (
+                        <>
+                            <div className="w-16 h-16 mx-auto mb-6 bg-purple-100 rounded-full flex items-center justify-center">
+                                <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <h1 className="text-xl font-semibold text-gray-900 mb-2">
+                                Hospital Connected!
+                            </h1>
+                            <p className="text-gray-600 mb-4">
+                                {hospitalName}
+                            </p>
+                            <div className="bg-purple-50 border border-purple-100 rounded-lg px-4 py-3 mb-4">
+                                <p className="text-sm text-purple-700">
+                                    Redirecting you to the home page...
+                                </p>
+                            </div>
+                            <div className="flex items-center justify-center gap-1.5">
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse" style={{ animationDelay: '200ms' }}></div>
+                                <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse" style={{ animationDelay: '400ms' }}></div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Error State */}
+                    {status === 'error' && (
+                        <>
+                            <div className="w-16 h-16 mx-auto mb-6 bg-red-100 rounded-full flex items-center justify-center">
+                                <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <h1 className="text-xl font-semibold text-gray-900 mb-2">
+                                Hospital Not Found
+                            </h1>
+                            <p className="text-gray-500 mb-6">
+                                {errorMessage}
+                            </p>
+                            <div className="space-y-3">
+                                <button
+                                    onClick={() => router.push('/hospitals')}
+                                    className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-medium transition-colors"
+                                >
+                                    Browse All Hospitals
+                                </button>
+                                <button
+                                    onClick={() => router.push('/')}
+                                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-lg font-medium transition-colors"
+                                >
+                                    Go to Homepage
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </div>
+
+                {/* Footer Text */}
+                <p className="text-center text-sm text-gray-400 mt-6">
+                    Powered by Time Matters Healthcare
+                </p>
+            </div>
+        </div>
+    );
+}

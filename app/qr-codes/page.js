@@ -25,6 +25,13 @@ const PatientQrCodes = () => {
     if (!hospCode) return [];
     return [
       {
+        role: 'Visit Hospital',
+        path: `/hospitals/home-redirect/${hospCode}`, // New direct hospital link - auto selects hospital & redirects to Home
+        color: '#8B5CF6', // Purple
+        description: 'Scan to Visit Hospital Home',
+        footer: 'Hospital Home Page'
+      },
+      {
         role: 'Patient Registration',
         path: `/hospitals/${hospCode}`, // New direct hospital link - auto selects hospital & redirects to Register
         color: '#059669', // Green
@@ -257,8 +264,8 @@ const PatientQrCodes = () => {
                     <button
                       onClick={() => handleCopyLink(fullUrl, item.role)}
                       className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${isCopied
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                          : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                        : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
                         }`}
                       title="Copy URL"
                     >
