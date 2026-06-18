@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import Doctor from '@/models/doctors';
 import HospitalData from '@/models/HospitalData';
+import { v2 as cloudinary } from 'cloudinary';
+
+cloudinary.config({
+    cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true
+});
 
 // --- 1. GET Request ---
 export async function GET(request, { params }) {
@@ -134,6 +142,42 @@ export async function DELETE(request, { params }) {
                 { success: false, message: 'Doctor not found in this hospital' },
                 { status: 404 }
             );
+        }
+
+        const getPublicIdFromUrl = (url) => {
+            if (!url) return null;
+            try {
+                const regex = /upload\/(?:v\d+\/)?([^\.]+)/;
+                const match = url.match(regex);
+                return match ? match[1] : null;
+            } catch (error) {
+                console.error("Error extracting public_id from URL:", error);
+                return null;
+            }
+        };
+
+        if (doctor.profilePicture) {
+            const publicId = getPublicIdFromUrl(doctor.profilePicture);
+            if (publicId) {
+                try {
+                    await cloudinary.uploader.destroy(publicId);
+                    console.log(`Deleted profile picture from Cloudinary: ${publicId}`);
+                } catch (err) {
+                    console.error('Error deleting profile picture from Cloudinary:', err);
+                }
+            }
+        }
+
+        if (doctor.signature) {
+            const publicId = getPublicIdFromUrl(doctor.signature);
+            if (publicId) {
+                try {
+                    await cloudinary.uploader.destroy(publicId);
+                    console.log(`Deleted signature from Cloudinary: ${publicId}`);
+                } catch (err) {
+                    console.error('Error deleting signature from Cloudinary:', err);
+                }
+            }
         }
 
         // Remove doctor reference from HospitalData

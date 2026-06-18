@@ -66,51 +66,10 @@ const ManageDoctors = () => {
         }
     };
 
-    /**
-     * Extracts the public_id from a Cloudinary URL.
-     */
-    const getPublicIdFromUrl = (url) => {
-        if (!url) return null;
-        try {
-            const regex = /upload\/(?:v\d+\/)?([^\.]+)/;
-            const match = url.match(regex);
-            return match ? match[1] : null;
-        } catch (error) {
-            console.error("Error extracting public_id from URL:", error);
-            return null;
-        }
-    };
-
-    /**
-     * Calls the backend API to delete an asset from Cloudinary.
-     */
-    const deleteFromCloudinary = async (publicId) => {
-        if (!publicId) return;
-        try {
-            await fetch('/api/cloudinary-delete', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ public_id: publicId }),
-            });
-        } catch (error) {
-            console.error("Error calling Cloudinary delete API:", error);
-            toast.error("Could not delete an associated image.");
-        }
-    };
-
     const handleDelete = async (doctorToDelete) => {
         if (window.confirm(`Are you sure you want to delete Dr. ${doctorToDelete.name}?`)) {
             try {
-                // Step 1: Delete images from Cloudinary first
-                const profilePicPublicId = getPublicIdFromUrl(doctorToDelete.profilePicture);
-                const signaturePublicId = getPublicIdFromUrl(doctorToDelete.signature);
-
-                await Promise.all([
-                    deleteFromCloudinary(profilePicPublicId),
-                    deleteFromCloudinary(signaturePublicId)
-                ]);
-
-                // Step 2: Delete the doctor record from the database
+                // Delete the doctor record from the database (images are handled by the backend)
                 const res = await fetch(`/api/get-single-dr/${hospCode}/${doctorToDelete.email}`, {
                     method: 'DELETE',
                 });
