@@ -552,7 +552,7 @@ export default function HospitalSearch() {
                         </h1>
 
                         {/* Profiles Row */}
-                        <div className="flex flex-row justify-center gap-10 sm:gap-14 mb-12">
+                        <div className="flex flex-row flex-wrap justify-center gap-6 sm:gap-10 mb-12">
                             {/* Patient Profile */}
                             <button 
                                 onClick={() => executeRedirect('patient')}
@@ -578,15 +578,20 @@ export default function HospitalSearch() {
                                     Hospital Staff
                                 </span>
                             </button>
-                        </div>
 
-                        {/* Explore Page Button */}
-                        <button
-                            onClick={() => setShowGate(false)}
-                            className="mt-6 text-sm font-semibold text-slate-400 hover:text-white hover:underline transition-all bg-slate-900/30 hover:bg-slate-900 border border-slate-800 px-6 py-2.5 rounded-full"
-                        >
-                            Explore this page to search different hospitals/clinics
-                        </button>
+                            {/* Explore Page Profile */}
+                            <button 
+                                onClick={() => setShowGate(false)}
+                                className="group flex flex-col items-center focus:outline-none"
+                            >
+                                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-purple-500 to-pink-600 border-4 border-slate-800 group-hover:border-purple-400 group-hover:scale-105 transition-all flex items-center justify-center shadow-lg shadow-purple-500/10">
+                                    <span className="text-4xl sm:text-5xl group-hover:animate-bounce">🔍</span>
+                                </div>
+                                <span className="mt-4 text-sm sm:text-base font-semibold text-slate-300 group-hover:text-white transition-colors">
+                                    Choose Hospital
+                                </span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
