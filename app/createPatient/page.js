@@ -363,7 +363,7 @@ function CreatePatientForm() {
     const handlePostSubmitRouting = () => {
         const role = session?.user?.role;
         if (role === 'admin') {
-            router.push("/appointments");
+            router.push("/Register");
         } else if (role === 'receptionist') {
             router.push(`/receptionist/${hospCode}`);
         } else {
