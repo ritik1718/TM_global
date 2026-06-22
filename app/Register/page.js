@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Check, Upload, AlertCircle, LogIn, Calendar as CalendarIcon, MapPin, Phone, User, Activity } from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import imageCompression from 'browser-image-compression';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 import Loader from '@/components/Loader';
 import { cachedFetch } from '@/app/lib/apiCache';
@@ -137,8 +138,14 @@ function Registration() {
     };
 
     const uploadToCloudinary = async (file) => {
+        // Compress profile photo before uploading (skip if already small)
+        const options = { maxSizeMB: 0.8, maxWidthOrHeight: 1920, initialQuality: 0.85, useWebWorker: true };
+        const compressed = file.size / 1024 / 1024 > options.maxSizeMB
+            ? await imageCompression(file, options)
+            : file;
+
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', compressed);
         formData.append('upload_preset', 'doctor_profiles');
         try {
             const response = await fetch(

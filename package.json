@@ -12,6 +12,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@react-pdf/renderer": "^4.3.2",
     "axios": "^1.13.4",
+    "browser-image-compression": "^2.0.2",
     "cloudinary": "^2.9.0",
     "formidable": "^3.5.4",
     "googleapis": "^170.1.0",

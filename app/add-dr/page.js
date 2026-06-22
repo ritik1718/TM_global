@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import imageCompression from 'browser-image-compression';
 import { useForm } from 'react-hook-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -116,13 +117,22 @@ const DoctorForm = () => {
     };
 
     /**
-     * Uploads a file to Cloudinary and returns the full response data.
-     * @param {File} file The file to upload.
-     * @returns {Promise<object>} The JSON response from Cloudinary, including secure_url and public_id.
+     * Compresses then uploads a file to Cloudinary.
+     * @param {File} file  The original file.
+     * @param {'profile'|'signature'} type  Controls compression aggressiveness.
      */
-    const uploadToCloudinary = async (file) => {
+    const uploadToCloudinary = async (file, type = 'profile') => {
+        // Compression options — signatures need lighter touch to preserve fine strokes
+        const options = type === 'signature'
+            ? { maxSizeMB: 1, maxWidthOrHeight: 1200, initialQuality: 0.9, useWebWorker: true }
+            : { maxSizeMB: 0.8, maxWidthOrHeight: 1920, initialQuality: 0.85, useWebWorker: true };
+
+        const compressed = file.size / 1024 / 1024 > options.maxSizeMB
+            ? await imageCompression(file, options)
+            : file;
+
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', compressed);
         formData.append('upload_preset', 'doctor_profiles');
         const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, {
             method: 'POST',
@@ -187,12 +197,12 @@ const DoctorForm = () => {
 
             setSubmitLoading(true);
 
-            // Upload Profile Picture
-            const imageData = await uploadToCloudinary(selectedFile);
+            // Upload Profile Picture (compressed)
+            const imageData = await uploadToCloudinary(selectedFile, 'profile');
             uploadedImagePublicId = imageData.public_id;
 
-            // Upload Signature
-            const signatureData = await uploadToCloudinary(selectedSignatureFile);
+            // Upload Signature (lightly compressed to preserve stroke detail)
+            const signatureData = await uploadToCloudinary(selectedSignatureFile, 'signature');
             uploadedSignaturePublicId = signatureData.public_id;
 
             const finalFormData = {

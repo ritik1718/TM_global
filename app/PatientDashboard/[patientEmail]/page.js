@@ -67,12 +67,14 @@ const AppointmentStatus = ({ status }) => {
 };
 
 // --- Reusable Action Buttons Component ---
-const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patientDates }) => {
+const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patientDates, userRole }) => {
     const { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate } = handlers;
     
     // Common mobile-app input classes
     const inputClasses = "w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 transition-all placeholder-gray-400";
     
+    const isDoctorOrAdmin = userRole === 'doctor' || userRole === 'admin';
+
     return (
 
         <div className="bg-gray-50/40 border border-gray-100 p-6 md:p-8 rounded-[2rem] mb-6">
@@ -91,26 +93,26 @@ const ActionButtons = ({ status, handlers, email, latestPrescriptionPdf, patient
                     </button>
                 )}
                 
-                {patientDates?.length > 0 && (
+                {!isDoctorOrAdmin && patientDates?.length > 0 && (
                        <button onClick={clearPatientDates} className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-white border border-gray-200 hover:border-red-200 hover:bg-red-50 text-gray-700 rounded-xl text-sm font-semibold transition-all shadow-sm">
                             <CalendarX2 size={18} className="text-gray-400" /> Clear Dates
                        </button>
                 )}
                 
-                {status === 'ALLDONE' && (
+                {!isDoctorOrAdmin && status === 'ALLDONE' && (
                        <button onClick={PostPatientDate} className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
                             <History size={18} /> Book Follow-up
                        </button>
                 )}
                 
-                {latestPrescriptionPdf && (
+                {!isDoctorOrAdmin && latestPrescriptionPdf && (
                        <a href={latestPrescriptionPdf} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-3 bg-emerald-600 text-white hover:bg-emerald-500 rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
                             <Download size={18} /> Prescription
                        </a>
                 )}
             </div>
 
-            {(status === 'Approved' || status === 'CANCELED' || status === 'Not Approved') && (
+            {!isDoctorOrAdmin && (status === 'Approved' || status === 'CANCELED' || status === 'Not Approved') && (
                 <div className="flex flex-col sm:flex-row gap-3 items-center p-5 bg-white border border-gray-100 shadow-sm rounded-2xl">
                     <input type="date" onChange={handlePtDate} value={patientDate} className={inputClasses}/>
                     <button onClick={PostPatientDate} className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-md hover:bg-emerald-500 hover:shadow-lg transition-all active:scale-[0.98]">
@@ -258,6 +260,32 @@ const Dashboard = () => {
         const latestPrescriptionPdf = patientInfo.prescriptionPDF?.length > 0 ? patientInfo.prescriptionPDF.at(-1) : null;
         const actionHandlers = { PostCancleStatus, PostPatientDate, clearPatientDates, patientDate, handlePtDate };
 
+        const isDoctorOrAdmin = session?.user?.role === 'doctor' || session?.user?.role === 'admin';
+
+        if (isDoctorOrAdmin) {
+            return (
+                <div className="min-h-screen bg-white font-sans pb-24">
+                  <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 md:mt-10">
+                    <h2 className="text-2xl font-bold text-gray-900 mb-6">Patient Dashboard - {patientInfo.name || 'Unknown'}</h2>
+                    <div className="flex flex-col gap-6">
+                       <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} userRole={session?.user?.role} />
+                       
+                       {!patientInfo.notRegistered && (
+                           <div className="bg-white rounded-[2rem] border border-gray-100 p-2 sm:p-4 shadow-sm">
+                               <DocumentUploader 
+                                   patientEmail={Pemail}
+                                   hospCode={hospCode}
+                                   existingDocuments={patientInfo.documents}
+                                   onUploadSuccess={getPatientByGmail}
+                               />
+                           </div>
+                       )}
+                    </div>
+                  </div>
+                </div>
+            );
+        }
+
         return (
             <div className="min-h-screen bg-white font-sans pb-24">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 md:mt-10">
@@ -385,9 +413,7 @@ const Dashboard = () => {
                              {session?.user?.role !== 'technician' && session?.user?.role !== 'pharmacist' && (
                                  <>
                                      <AppointmentStatus status={patientInfo.appointmentStatus} />
-                                     {session?.user?.role !== 'doctor' && (
-                                         <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} />
-                                     )}
+                                     <ActionButtons status={patientInfo.appointmentStatus} handlers={actionHandlers} email={Pemail} latestPrescriptionPdf={latestPrescriptionPdf} patientDates={patientInfo.patientDates} userRole={session?.user?.role} />
                                  </>
                              )}
                          </>

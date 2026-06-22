@@ -16,6 +16,9 @@ import {
 import Sidebar from '@/components/AdminSidebar';
 import Loader from '@/components/Loader';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import imageCompression from 'browser-image-compression';
 
 const PharmacistForm = () => {
     const { data: session, status } = useSession();
@@ -66,7 +69,6 @@ const PharmacistForm = () => {
 
     // General State
     const [submitLoading, setSubmitLoading] = useState(false);
-    const [message, setMessage] = useState(null);
 
     const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const timeSlots = ['08:00-16:00', '16:00-23:00', '23:00-08:00', '09:00-17:00'];
@@ -92,11 +94,20 @@ const PharmacistForm = () => {
     };
 
     /**
-     * Uploads a file to Cloudinary and returns the full response data.
+     * Compresses then uploads a file to Cloudinary.
+     * @param {'profile'|'signature'} type  Controls compression aggressiveness.
      */
-    const uploadToCloudinary = async (file) => {
+    const uploadToCloudinary = async (file, type = 'profile') => {
+        const options = type === 'signature'
+            ? { maxSizeMB: 1, maxWidthOrHeight: 1200, initialQuality: 0.9, useWebWorker: true }
+            : { maxSizeMB: 0.8, maxWidthOrHeight: 1920, initialQuality: 0.85, useWebWorker: true };
+
+        const compressed = file.size / 1024 / 1024 > options.maxSizeMB
+            ? await imageCompression(file, options)
+            : file;
+
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', compressed);
         formData.append('upload_preset', 'doctor_profiles');
         const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, {
             method: 'POST',
@@ -144,24 +155,23 @@ const PharmacistForm = () => {
         let uploadedSignaturePublicId = null;
 
         try {
-            setMessage(null);
-            
             if (!data.availability.days?.length || !data.availability.timeSlots?.length) {
-                setMessage({ type: 'error', text: 'Please select at least one day and time slot.' });
+                toast.error('Please select at least one day and time slot.');
                 return;
             }
 
             setSubmitLoading(true);
+            const toastId = toast.loading('Uploading files…');
 
             let imageData = null;
             if (selectedFile) {
-                imageData = await uploadToCloudinary(selectedFile);
+                imageData = await uploadToCloudinary(selectedFile, 'profile');
                 uploadedImagePublicId = imageData.public_id;
             }
 
             let signatureData = null;
             if (selectedSignatureFile) {
-                signatureData = await uploadToCloudinary(selectedSignatureFile);
+                signatureData = await uploadToCloudinary(selectedSignatureFile, 'signature');
                 uploadedSignaturePublicId = signatureData.public_id;
             }
 
@@ -172,8 +182,7 @@ const PharmacistForm = () => {
                 profilePicturePublicId: imageData ? imageData.public_id : null,
                 signaturePublicId: signatureData ? signatureData.public_id : null
             };
-            
-            // Submit data to backend using hospCode from hook
+
             const response = await fetch(`/api/pharmacists/${hospCode}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -186,7 +195,7 @@ const PharmacistForm = () => {
             }
 
             // SUCCESS
-            setMessage({ type: 'success', text: 'Pharmacist added successfully!' });
+            toast.update(toastId, { render: 'Pharmacist added successfully!', type: 'success', isLoading: false, autoClose: 3500 });
             reset();
             setImagePreview('');
             setSelectedFile(null);
@@ -195,15 +204,11 @@ const PharmacistForm = () => {
 
         } catch (error) {
             console.error('Submission error:', error);
-            setMessage({ type: 'error', text: 'Error adding pharmacist: ' + error.message });
+            toast.error('Error adding pharmacist: ' + error.message);
 
             // ROLLBACK
-            if (uploadedImagePublicId) {
-                await deleteFromCloudinary(uploadedImagePublicId);
-            }
-            if (uploadedSignaturePublicId) {
-                await deleteFromCloudinary(uploadedSignaturePublicId);
-            }
+            if (uploadedImagePublicId) await deleteFromCloudinary(uploadedImagePublicId);
+            if (uploadedSignaturePublicId) await deleteFromCloudinary(uploadedSignaturePublicId);
 
         } finally {
             setSubmitLoading(false);
@@ -229,6 +234,7 @@ const PharmacistForm = () => {
 
     return (
         <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
+            <ToastContainer position="top-center" autoClose={3500} hideProgressBar theme="colored" style={{ zIndex: 9999 }} />
             <Sidebar userRole={userRole} activePage="Manage Staff" />
             <div className="flex-1 bg-white md:bg-gray-50 md:p-6 overflow-x-hidden">
                 <div className="max-w-4xl mx-auto md:bg-white md:rounded-[2rem] md:shadow-sm md:border md:border-gray-100 p-5 md:p-8">
@@ -236,12 +242,6 @@ const PharmacistForm = () => {
                         <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Add New Pharmacist</h1>
                         <p className="text-sm text-gray-500 mt-1">Register a new pharmacist to your hospital's staff network.</p>
                     </div>
-
-                    {message && (
-                        <div className={`p-4 rounded-xl mb-6 font-medium text-sm border ${message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
-                            {message.text}
-                        </div>
-                    )}
 
                     <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
                         {/* --- Image Uploads Section --- */}
