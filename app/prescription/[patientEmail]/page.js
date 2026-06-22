@@ -381,6 +381,30 @@ function NewPrescriptionTab({ patientData, doctor, hospital, allMedications, set
             const postResponse = await fetch(`/api/PostPrescription/${hospCode}/${patientEmail}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backendPayload) });
             if (!postResponse.ok) throw new Error('Failed to save prescription metadata.');
 
+            // --- SEND WHATSAPP MESSAGE (Non-blocking) ---
+            try {
+                if (patientData?.phone) {
+                    const origin = window.location.origin;
+                    const patientProfileUrl = `${origin}/hospitals/patientprofile-redirect/${hospCode}`;
+                    
+                    fetch('/api/send-whatsapp-prescription', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            to: patientData.phone,
+                            hospitalName: hospital?.Hospitalname || 'Hospital',
+                            date: prescriptionData.date,
+                            time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+                            prescriptionUrl: pdfUrlFromCloudinary,
+                            patientProfileUrl: patientProfileUrl
+                        })
+                    }).catch(err => console.error("WhatsApp async fetch error:", err));
+                }
+            } catch (twilioErr) {
+                console.error("Failed to trigger WhatsApp message:", twilioErr);
+            }
+            // ---------------------------------------------
+
             prescriptionData.pdfUrl = pdfUrlFromCloudinary;
             setIssuedPrescriptions(prev => [prescriptionData, ...prev]);
             setCurrentPrescription(prescriptionData);

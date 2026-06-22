@@ -46,6 +46,13 @@ export const authOptions = {
         
         if (token.email) {
           await connectdb();
+          
+          const hospital = await Hospitals.findOne({ HospCode: session.hospCode }).select('tier subscription');
+          if (hospital) {
+            token.tier = hospital.tier || 'tier1';
+            token.subscriptionEndDate = hospital.subscription?.endDate ? hospital.subscription.endDate.toISOString() : null;
+          }
+
           const newRole = await determineUserRole(token.email, session.hospCode);
           token.role = newRole;
           console.log(`NextAuth JWT Callback: Role updated: ${newRole}`);
@@ -74,6 +81,13 @@ export const authOptions = {
         if (envHospCode) {
           console.log(`NextAuth JWT Callback: Using ENV/Tier5 hospCode: ${envHospCode}`);
           token.hospCode = envHospCode;
+          
+          const hospital = await Hospitals.findOne({ HospCode: envHospCode }).select('tier subscription');
+          if (hospital) {
+            token.tier = hospital.tier || 'tier1';
+            token.subscriptionEndDate = hospital.subscription?.endDate ? hospital.subscription.endDate.toISOString() : null;
+          }
+
           const userRole = await determineUserRole(user.email, envHospCode);
           token.role = userRole;
           console.log(`NextAuth JWT Callback: Role set: ${userRole}`);
@@ -84,6 +98,13 @@ export const authOptions = {
           if (userHospitals.length === 1) {
             // Auto-assign single hospital
             token.hospCode = userHospitals[0];
+            
+            const hospital = await Hospitals.findOne({ HospCode: userHospitals[0] }).select('tier subscription');
+            if (hospital) {
+              token.tier = hospital.tier || 'tier1';
+              token.subscriptionEndDate = hospital.subscription?.endDate ? hospital.subscription.endDate.toISOString() : null;
+            }
+
             const userRole = await determineUserRole(user.email, userHospitals[0]);
             token.role = userRole;
             console.log(`NextAuth JWT Callback: Auto-assigned hospital: ${userHospitals[0]}, Role: ${userRole}`);
@@ -117,6 +138,16 @@ export const authOptions = {
       if (token.hospCode) {
         console.log(`NextAuth JWT Callback: Refreshing role for hospCode: ${token.hospCode}`);
         await connectdb();
+        
+        // Cache tier and subscriptionEndDate if they don't exist in token
+        if (!token.tier || token.subscriptionEndDate === undefined) {
+           const hospital = await Hospitals.findOne({ HospCode: token.hospCode }).select('tier subscription');
+           if (hospital) {
+             token.tier = hospital.tier || 'tier1';
+             token.subscriptionEndDate = hospital.subscription?.endDate ? hospital.subscription.endDate.toISOString() : null;
+           }
+        }
+
         const currentRole = await determineUserRole(userEmailToLookup, token.hospCode);
         
         // ✅ ONLY UPDATE if role changed (prevents infinite loops)
@@ -160,6 +191,8 @@ export const authOptions = {
         session.user.email = token.email;
         session.user.name = token.name;
         session.user.image = token.picture || token.image;
+        session.user.tier = token.tier;
+        session.user.subscriptionEndDate = token.subscriptionEndDate;
         
         console.log(`NextAuth Session Callback: role: ${session.user.role}, hospCode: ${session.user.hospCode || 'NOT SET'}`);
       }

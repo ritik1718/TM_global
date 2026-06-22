@@ -8,20 +8,15 @@ console.log("TWILIO_ACCOUNT_SID:", process.env.TWILIO_ACCOUNT_SID);
 console.log("TWILIO_AUTH_TOKEN:", process.env.TWILIO_AUTH_TOKEN ? 'Loaded' : 'Not Loaded'); // Hide token for security
 console.log("TWILIO_PHONE_NUMBER:", process.env.TWILIO_PHONE_NUMBER);
 
-// Initialize Twilio client from environment variables
-const accountSid = process.env.TWILIO_ACCOUNT_SID;
-const authToken = process.env.TWILIO_AUTH_TOKEN;
-const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
-
-// Ensure credentials are available
-if (!accountSid || !authToken || !twilioPhoneNumber) {
-  console.error("Twilio credentials are not set in environment variables.");
-}
-
-const client = twilio(accountSid, authToken);
-
 export const POST = withAuth(async (req) => {
   try {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+
+    if (accountSid && !accountSid.startsWith('AC')) {
+        console.error('Invalid Twilio Account SID. It must start with AC.');
+    }
     const { to, date, time } = await req.json();
 
     if (!to || !date || !time) {
@@ -38,6 +33,7 @@ export const POST = withAuth(async (req) => {
 Please arrive 15 minutes early. We look forward to seeing you!`;
 
     // Send the message via WhatsApp
+    const client = twilio(accountSid, authToken);
     const message = await client.messages.create({
       body: messageBody,
       from: `whatsapp:${twilioPhoneNumber}`, // Your Twilio WhatsApp number

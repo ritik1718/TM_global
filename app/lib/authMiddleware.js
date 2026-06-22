@@ -235,8 +235,22 @@ export const withAuth = (handler, options = {}) => {
     if (authorized && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
       // Don't block requests that don't depend on a hospital code or are perhaps renewal/billing endpoints
       if (effectiveHospCode && !req.url.includes('/api/admin/subscriptions')) {
-        const hospitalFormForSub = await Hospitals.findOne({ HospCode: effectiveHospCode });
-        if (hospitalFormForSub && !checkIsSubscribed(hospitalFormForSub)) {
+        let isSubscribed = true;
+        
+        // Optimize DB calls by checking session token first
+        if (session && session.user && session.user.subscriptionEndDate !== undefined) {
+            if (session.user.subscriptionEndDate === null) {
+                isSubscribed = false;
+            } else {
+                isSubscribed = new Date() <= new Date(session.user.subscriptionEndDate);
+            }
+        } else {
+            // Fallback to DB for guests or older tokens
+            const hospitalFormForSub = await Hospitals.findOne({ HospCode: effectiveHospCode });
+            isSubscribed = checkIsSubscribed(hospitalFormForSub);
+        }
+
+        if (!isSubscribed) {
             console.log(`AuthMiddleware: Subscription Expired for ${effectiveHospCode}. Blocking ${req.method} request.`);
             return new Response(
                 JSON.stringify({ error: "Your hospital's subscription has expired. Please renew to continue making changes." }),
