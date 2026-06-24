@@ -69,9 +69,38 @@ function CreatePatientForm() {
             } else {
                 // Guest / patient — lock to their Google account email
                 setValue('email', session.user.email);
+                
+                // Check if patient exists to autofill or redirect
+                const checkPatient = async () => {
+                    try {
+                        const res = await fetch(`/api/Patient/get-AcDetails?email=${encodeURIComponent(session.user.email)}`);
+                        const data = await res.json();
+                        if (res.ok) {
+                            if (!data.exists) {
+                                router.push('/patient-history');
+                            } else {
+                                const p = data.data;
+                                setValue('name', p.name);
+                                setValue('phone', p.phone);
+                                setValue('gender', p.gender ? p.gender.toLowerCase() : '');
+                                setValue('dob', p.dob ? p.dob.split('T')[0] : '');
+                                setValue('localaddress', p.localaddress);
+                                setValue('city', p.city);
+                                setValue('state', p.state);
+                                setValue('allergy', p.allergy);
+                                if (p.profilePicture) {
+                                    setImagePreview(p.profilePicture);
+                                }
+                            }
+                        }
+                    } catch (error) {
+                        console.error("Error checking patient record", error);
+                    }
+                };
+                checkPatient();
             }
         }
-    }, [status, session, reset, generateAndSetToken, isStaffRole]);
+    }, [status, session, reset, generateAndSetToken, isStaffRole, setValue, router]);
 
     useEffect(() => {
         const fetchDoctors = async () => {
