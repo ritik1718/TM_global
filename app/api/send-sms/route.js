@@ -10,8 +10,9 @@ console.log("TWILIO_PHONE_NUMBER:", process.env.TWILIO_PHONE_NUMBER);
 
 export const POST = withAuth(async (req) => {
   try {
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const apiKeySid = process.env.TWILIO_ACCOUNT_SID;   // SK... API Key
+    const apiSecret = process.env.TWILIO_AUTH_TOKEN;     // API Secret
+    const accountSid = process.env.TWILIO_MAIN_ACCOUNT_SID; // AC... real Account SID
     const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
 
     if (accountSid && !accountSid.startsWith('AC')) {
@@ -39,7 +40,7 @@ Please arrive 15 minutes early. We look forward to seeing you!`;
     }
 
     // Send the message via WhatsApp
-    const client = twilio(accountSid, authToken);
+    const client = twilio(apiKeySid, apiSecret, { accountSid });
     const message = await client.messages.create({
       body: messageBody,
       from: `whatsapp:${twilioPhoneNumber}`, // Your Twilio WhatsApp number
