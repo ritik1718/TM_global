@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { connectdb } from '@/database/db';
 import HospitalData from '@/models/HospitalData';
-import { Customers } from '@/models/Customers'; // Assuming we might need the model
+import { Hospitals } from '@/models/HospForm'; // Required to register "Hospitals" schema for populate()
+import { Customers } from '@/models/Customers';
 import twilio from 'twilio';
 
 export async function POST(req) {
