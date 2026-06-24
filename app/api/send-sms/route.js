@@ -4,9 +4,7 @@ import { withAuth } from '@/app/lib/authMiddleware';
 import moment from 'moment';
 
 // Log variables as soon as the file is loaded
-console.log("TWILIO_ACCOUNT_SID:", process.env.TWILIO_ACCOUNT_SID);
-console.log("TWILIO_AUTH_TOKEN:", process.env.TWILIO_AUTH_TOKEN ? 'Loaded' : 'Not Loaded'); // Hide token for security
-console.log("TWILIO_PHONE_NUMBER:", process.env.TWILIO_PHONE_NUMBER);
+
 
 export const POST = withAuth(async (req) => {
   try {
