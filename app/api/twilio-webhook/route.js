@@ -23,11 +23,10 @@ export async function POST(req) {
     const digitsOnly = from.replace(/\D/g, '');
     const phoneNo = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
     const phoneNumInt = parseInt(phoneNo, 10);
-
     const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
-    const apiKeySid = process.env.TWILIO_ACCOUNT_SID;   // SK...
-    const apiSecret = process.env.TWILIO_AUTH_TOKEN;    // hpXY...
-    const accountSid = process.env.TWILIO_MAIN_ACCOUNT_SID; // AC...
+    const apiKeySid = process.env.TWILIO_ACCOUNT_SID;
+    const apiSecret = process.env.TWILIO_AUTH_TOKEN;
+    const accountSid = process.env.TWILIO_MAIN_ACCOUNT_SID || 'ACde90f75a49e80cd615039e9d32e2b9f6';
     const client = twilio(apiKeySid, apiSecret, { accountSid });
 
     const baseUrl = process.env.NEXT_PUBLIC_API_HOST || 'http://localhost:3000';
