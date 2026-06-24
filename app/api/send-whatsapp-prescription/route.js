@@ -40,33 +40,23 @@ export const POST = withAuth(async (req, context) => {
     }
 
     // Format phone number to include country code if missing (assuming India +91 as default if length is 10)
-    let formattedPhone = to.replace(/\D/g, '');
+    let formattedPhone = String(to).replace(/\D/g, '');
     if (formattedPhone.length === 10) {
         formattedPhone = '91' + formattedPhone;
     }
 
-    // The body MUST exactly match the approved Twilio WhatsApp template
-    const messageBody = `Hello! 👋 
-
-Your appointment details for ${hospitalName} are confirmed. 
-
-📅 Date: ${date}
-⏰ Time: ${time}
-
-Here are your secure medical links:
-💊 Prescription: ${prescriptionUrl}
-👤 Patient Profile: ${patientProfileUrl}
-
-Thank you for choosing ${hospitalName}. 
-
-🚀 Seamlessly Managed & Powered by Time-Matters
-"Because your health, and your time, matters."`;
-
     const client = twilio(accountSid, authToken);
     const message = await client.messages.create({
-      body: messageBody,
+      contentSid: process.env.TWILIO_PRESCRIPTION_TEMPLATE_SID,
       from: `whatsapp:${twilioPhoneNumber}`,
-      to: `whatsapp:+${formattedPhone}`
+      to: `whatsapp:+${formattedPhone}`,
+      contentVariables: JSON.stringify({
+        '1': hospitalName,
+        '2': date,
+        '3': time,
+        '4': prescriptionUrl,
+        '5': patientProfileUrl
+      })
     });
 
     console.log('WhatsApp prescription message sent successfully, SID:', message.sid);

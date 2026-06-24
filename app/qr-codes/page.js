@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { QRCodeCanvas } from 'qrcode.react';
-import { Download, Link as LinkIcon, ShieldCheck, Loader2, Copy, Check } from 'lucide-react';
+import { Download, Link as LinkIcon, ShieldCheck, Loader2, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import Sidebar from '@/components/AdminSidebar';
 import { useHospCode } from '@/app/lib/hooks/useHospCode';
 
@@ -16,6 +16,7 @@ const PatientQrCodes = () => {
   const [origin, setOrigin] = useState('');
   const [loading, setLoading] = useState(true);
   const [copiedPath, setCopiedPath] = useState(null);
+  const [showAlternatives, setShowAlternatives] = useState(false);
 
   const allowedRoles = ['admin', 'doctor', 'technician', 'receptionist', 'pharmacist'];
   const isAuthorized = !!(session?.user?.role && allowedRoles.includes(session.user.role));
@@ -47,6 +48,21 @@ const PatientQrCodes = () => {
       }
     ];
   }, [hospCode]);
+
+  const twilioPhone = process.env.NEXT_PUBLIC_TWILIO_PHONE_NUMBER ? process.env.NEXT_PUBLIC_TWILIO_PHONE_NUMBER.replace(/\D/g, '') : '';
+  const whatsappUrl = `https://wa.me/${twilioPhone}?text=${hospCode}`;
+
+  const whatsappItem = useMemo(() => {
+    if (!hospCode) return null;
+    return {
+      role: 'WhatsApp Bot Access',
+      path: whatsappUrl,
+      isExternal: true,
+      color: '#25D366', // WhatsApp Green
+      description: 'Scan to interact with Hospital Bot',
+      footer: 'Hospital Automated Assistant'
+    };
+  }, [hospCode, whatsappUrl]);
 
   // 1. Handle Authentication and Authorization Routing
   useEffect(() => {
@@ -156,7 +172,8 @@ const PatientQrCodes = () => {
     // Dynamic URL
     ctx.fillStyle = '#2563EB';
     ctx.font = 'bold 34px system-ui, -apple-system, monospace';
-    ctx.fillText(`${origin}${item.path}`, width / 2, 1390);
+    const displayUrl = item.isExternal ? item.path : `${origin}${item.path}`;
+    ctx.fillText(displayUrl, width / 2, 1390);
 
     // Footer Text
     ctx.fillStyle = '#111827';
@@ -218,73 +235,152 @@ const PatientQrCodes = () => {
             </div>
           </div>
 
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {rolePaths.map((item) => {
-              const fullUrl = `${origin}${item.path}`;
-              const canvasId = `qr-${item.role.replace(/\s+/g, '-').toLowerCase()}`;
-              const isCopied = copiedPath === item.role;
+          {/* Primary WhatsApp QR Code */}
+          {whatsappItem && (
+            <div className="max-w-2xl mx-auto mb-12">
+              <div key={whatsappItem.role} className="bg-white rounded-3xl shadow-md border-2 border-[#25D366]/20 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group">
+                <div className="p-8 flex flex-col items-center flex-grow">
+                  <span className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-2">{whatsappItem.footer}</span>
+                  <h2 className="text-2xl font-bold text-slate-800 mb-1 text-center">{whatsappItem.role}</h2>
+                  <p className="text-sm font-medium mb-6 text-center" style={{ color: whatsappItem.color }}>
+                    {whatsappItem.description}
+                  </p>
 
-              return (
-                <div key={item.role} className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group">
-
-                  <div className="p-8 flex flex-col items-center flex-grow">
-                    <span className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-2">{item.footer}</span>
-                    <h2 className="text-2xl font-bold text-slate-800 mb-1 text-center">{item.role}</h2>
-                    <p className="text-sm font-medium mb-6 text-center" style={{ color: item.color }}>
-                      {item.description}
-                    </p>
-
-                    <div className="bg-white p-4 rounded-2xl border border-slate-100 mb-6 shadow-sm group-hover:border-slate-200 transition-colors">
-                      <QRCodeCanvas
-                        id={canvasId}
-                        value={fullUrl}
-                        size={220}
-                        level={"H"}
-                        includeMargin={true}
-                        fgColor={item.color}
-                      />
-                    </div>
-
-                    <div className="bg-slate-50 px-4 py-2.5 rounded-xl text-xs text-slate-500 font-mono border border-slate-100 w-full text-center overflow-x-auto whitespace-nowrap scrollbar-thin">
-                      {item.path}
-                    </div>
+                  <div className="bg-white p-4 rounded-2xl border border-slate-100 mb-6 shadow-sm group-hover:border-slate-200 transition-colors">
+                    <QRCodeCanvas
+                      id={`qr-${whatsappItem.role.replace(/\s+/g, '-').toLowerCase()}`}
+                      value={whatsappItem.path}
+                      size={280}
+                      level={"H"}
+                      includeMargin={true}
+                      fgColor={whatsappItem.color}
+                    />
                   </div>
 
-                  {/* Actions Footer */}
-                  <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex gap-2">
-                    <button
-                      onClick={() => downloadCompositeImage(item)}
-                      className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white py-3 px-4 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
-                    >
-                      <Download size={16} />
-                      Download Poster
-                    </button>
-
-                    <button
-                      onClick={() => handleCopyLink(fullUrl, item.role)}
-                      className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${isCopied
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                        : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
-                        }`}
-                      title="Copy URL"
-                    >
-                      {isCopied ? <Check size={18} /> : <Copy size={18} />}
-                    </button>
-
-                    <a
-                      href={fullUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center p-3 border border-slate-200 rounded-2xl hover:bg-slate-100 text-slate-600 transition-all bg-white shadow-sm active:scale-[0.95]"
-                      title="Open Link"
-                    >
-                      <LinkIcon size={18} />
-                    </a>
+                  <div className="bg-slate-50 px-4 py-2.5 rounded-xl text-xs text-slate-500 font-mono border border-slate-100 w-full text-center overflow-x-auto whitespace-nowrap scrollbar-thin">
+                    {whatsappItem.path}
                   </div>
                 </div>
-              );
-            })}
+
+                {/* Actions Footer */}
+                <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex gap-2">
+                  <button
+                    onClick={() => downloadCompositeImage(whatsappItem)}
+                    className="flex-1 flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1DA851] text-white py-3 px-4 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
+                  >
+                    <Download size={16} />
+                    Download Poster
+                  </button>
+
+                  <button
+                    onClick={() => handleCopyLink(whatsappItem.path, whatsappItem.role)}
+                    className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${copiedPath === whatsappItem.role
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                      : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                      }`}
+                    title="Copy URL"
+                  >
+                    {copiedPath === whatsappItem.role ? <Check size={18} /> : <Copy size={18} />}
+                  </button>
+
+                  <a
+                    href={whatsappItem.path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center p-3 border border-slate-200 rounded-2xl hover:bg-slate-100 text-slate-600 transition-all bg-white shadow-sm active:scale-[0.95]"
+                    title="Open Link"
+                  >
+                    <LinkIcon size={18} />
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Expandable Alternatives Section */}
+          <div className="max-w-4xl mx-auto">
+            <button 
+              onClick={() => setShowAlternatives(!showAlternatives)}
+              className="w-full flex items-center justify-between p-6 bg-white border border-slate-200 rounded-2xl shadow-sm hover:bg-slate-50 transition-colors focus:outline-none mb-6"
+            >
+              <div className="flex flex-col text-left">
+                <span className="text-lg font-bold text-slate-800">Alternative Direct Links</span>
+                <span className="text-sm text-slate-500">View direct web links for Dashboard, Registration, and Hospital Home</span>
+              </div>
+              <div className="p-2 bg-slate-100 rounded-full text-slate-600">
+                {showAlternatives ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
+              </div>
+            </button>
+
+            {showAlternatives && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12 animate-in slide-in-from-top-4 fade-in duration-300">
+                {rolePaths.map((item) => {
+                  const fullUrl = item.isExternal ? item.path : `${origin}${item.path}`;
+                  const canvasId = `qr-${item.role.replace(/\s+/g, '-').toLowerCase()}`;
+                  const isCopied = copiedPath === item.role;
+
+                  return (
+                    <div key={item.role} className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group">
+
+                      <div className="p-8 flex flex-col items-center flex-grow">
+                        <span className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-2">{item.footer}</span>
+                        <h2 className="text-2xl font-bold text-slate-800 mb-1 text-center">{item.role}</h2>
+                        <p className="text-sm font-medium mb-6 text-center" style={{ color: item.color }}>
+                          {item.description}
+                        </p>
+
+                        <div className="bg-white p-4 rounded-2xl border border-slate-100 mb-6 shadow-sm group-hover:border-slate-200 transition-colors">
+                          <QRCodeCanvas
+                            id={canvasId}
+                            value={fullUrl}
+                            size={220}
+                            level={"H"}
+                            includeMargin={true}
+                            fgColor={item.color}
+                          />
+                        </div>
+
+                        <div className="bg-slate-50 px-4 py-2.5 rounded-xl text-xs text-slate-500 font-mono border border-slate-100 w-full text-center overflow-x-auto whitespace-nowrap scrollbar-thin">
+                          {item.path}
+                        </div>
+                      </div>
+
+                      {/* Actions Footer */}
+                      <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex gap-2">
+                        <button
+                          onClick={() => downloadCompositeImage(item)}
+                          className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white py-3 px-4 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
+                        >
+                          <Download size={16} />
+                          Download Poster
+                        </button>
+
+                        <button
+                          onClick={() => handleCopyLink(fullUrl, item.role)}
+                          className={`flex items-center justify-center p-3 border rounded-2xl transition-all shadow-sm active:scale-[0.95] ${isCopied
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                            : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                            }`}
+                          title="Copy URL"
+                        >
+                          {isCopied ? <Check size={18} /> : <Copy size={18} />}
+                        </button>
+
+                        <a
+                          href={fullUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center p-3 border border-slate-200 rounded-2xl hover:bg-slate-100 text-slate-600 transition-all bg-white shadow-sm active:scale-[0.95]"
+                          title="Open Link"
+                        >
+                          <LinkIcon size={18} />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

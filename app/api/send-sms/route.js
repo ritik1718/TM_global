@@ -32,12 +32,18 @@ export const POST = withAuth(async (req) => {
 ⏰ Time: ${formattedTime}
 Please arrive 15 minutes early. We look forward to seeing you!`;
 
+    // Format phone number to include country code if missing (assuming India +91 as default if length is 10)
+    let formattedPhone = String(to).replace(/\D/g, '');
+    if (formattedPhone.length === 10) {
+        formattedPhone = '91' + formattedPhone;
+    }
+
     // Send the message via WhatsApp
     const client = twilio(accountSid, authToken);
     const message = await client.messages.create({
       body: messageBody,
       from: `whatsapp:${twilioPhoneNumber}`, // Your Twilio WhatsApp number
-      to: `whatsapp:${to}` // Patient's WhatsApp number (must include country code)
+      to: `whatsapp:+${formattedPhone}` // Patient's WhatsApp number (must include country code)
     });
 
     console.log('WhatsApp message sent successfully, SID:', message.sid);
