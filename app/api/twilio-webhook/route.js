@@ -25,10 +25,9 @@ export async function POST(req) {
     const phoneNumInt = parseInt(phoneNo, 10);
 
     const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
-    const apiKeySid = process.env.TWILIO_ACCOUNT_SID;   // SK... API Key
-    const apiSecret = process.env.TWILIO_AUTH_TOKEN;     // API Secret
-    const accountSid = process.env.TWILIO_MAIN_ACCOUNT_SID; // AC... real Account SID
-    const client = twilio(apiKeySid, apiSecret, { accountSid });
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const client = twilio(accountSid, authToken);
 
     const baseUrl = process.env.NEXT_PUBLIC_API_HOST || 'http://localhost:3000';
 
