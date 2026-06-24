@@ -53,7 +53,7 @@ export async function POST(req) {
     if (!customer) {
       // Patient DOES NOT exist
       const registerUrl = `${baseUrl}/hospitals/${hospCode}`;
-      const msg = `Welcome to ${hospitalName}!\n\nWe couldn't find a registered profile for your phone number.\n\nPlease register here to book appointments and access your medical records:\n🔗 Registration Link: ${registerUrl}\n\n🚀 Seamlessly Managed & Powered by Time-Matters`;
+      const msg = `*Welcome to ${hospitalName}!* 🏥\n\nWe couldn't find a registered profile for your phone number.\n\nPlease register below to book appointments and access your medical records:\n\n🔗 *Registration Link:*\n${registerUrl}\n\n🚀 _Seamlessly Managed & Powered by Time-Matters_`;
       
       await client.messages.create({
         body: msg,
@@ -67,21 +67,32 @@ export async function POST(req) {
       // Get latest appointment info
       let appointmentInfo = '';
       if (customer.Pdate && customer.Pdate.length > 0 && customer.Ptime && customer.Ptime.length > 0) {
-        const lastDate = new Date(customer.Pdate[customer.Pdate.length - 1]).toLocaleDateString('en-US', {
-          weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-        });
-        const lastTime = customer.Ptime[customer.Ptime.length - 1];
-        appointmentInfo = `\n📅 Latest Appointment: ${lastDate} at ${lastTime}`;
+        const lastDateObj = new Date(customer.Pdate[customer.Pdate.length - 1]);
+        const formattedDate = lastDateObj.toLocaleDateString('en-GB', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        }); // e.g., 10 Jun 2026
+        
+        let lastTime = customer.Ptime[customer.Ptime.length - 1];
+        try {
+            const [hours, minutes] = lastTime.split(':');
+            let h = parseInt(hours, 10);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12;
+            h = h ? h : 12; // the hour '0' should be '12'
+            lastTime = `${h}:${minutes} ${ampm}`;
+        } catch(e) {}
+        
+        appointmentInfo = `\n\n📅 *Latest Appointment:*\n*${formattedDate}* at *${lastTime}*`;
       }
 
       // Get latest prescription
       let prescriptionInfo = '';
       if (customer.prescriptionPDF && customer.prescriptionPDF.length > 0) {
         const lastPdf = customer.prescriptionPDF[customer.prescriptionPDF.length - 1];
-        prescriptionInfo = `\n💊 Latest Prescription: ${lastPdf}`;
+        prescriptionInfo = `\n\n💊 *Latest Prescription:*\n${lastPdf}`;
       }
 
-      const msg = `Welcome back to ${hospitalName}, ${customer.name}!\n\nHere are your secure medical links:\n🔗 Patient Dashboard: ${dashboardUrl}${appointmentInfo}${prescriptionInfo}\n\n🚀 Seamlessly Managed & Powered by Time-Matters\n"Because your health, and your time, matters."`;
+      const msg = `*Welcome back to ${hospitalName}, ${customer.name}!* 🎉\n\nHere is your secure medical access:\n\n🔗 *Patient Dashboard:*\n${dashboardUrl}${appointmentInfo}${prescriptionInfo}\n\n🚀 _Seamlessly Managed & Powered by Time-Matters_\n_"Because your health, and your time, matters."_`;
       
       await client.messages.create({
         body: msg,
