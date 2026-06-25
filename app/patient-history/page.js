@@ -228,7 +228,7 @@ export default function PatientHistoryPage() {
                     
                     {/* Left Column: Fixed Profile Info */}
                     <div className="w-full lg:w-80 shrink-0">
-                        <div className="bg-white border border-gray-100 rounded-[2rem] p-6 sm:p-8 shadow-sm lg:sticky lg:top-36">
+                        <div className="relative bg-white border border-gray-100 rounded-[2rem] p-6 sm:p-8 shadow-sm lg:sticky lg:top-36">
                             {isEditing ? (
                                 <form onSubmit={handleUpdateProfile} className="w-full">
                                     <div className="flex justify-between items-center mb-6">
@@ -285,7 +285,7 @@ export default function PatientHistoryPage() {
                                 </form>
                             ) : (
                                 <>
-                                    <button onClick={startEditing} className="absolute top-6 right-6 p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 rounded-full transition-colors" title="Edit Profile">
+                                    <button onClick={startEditing} className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 rounded-full transition-colors" title="Edit Profile">
                                         <Edit3 className="w-4 h-4" />
                                     </button>
                                     <div className="flex flex-col items-center mb-6">
