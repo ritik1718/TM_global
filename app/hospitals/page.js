@@ -908,7 +908,7 @@ export default function HospitalSearch() {
                 <div className="mt-12 pt-8 border-t border-gray-200 text-center flex flex-col items-center justify-center">
                     <p className="text-gray-500 text-sm mb-2">Are you a healthcare provider?</p>
                     <a 
-                        href="https://www.register.time-matters.app/editHospital"
+                        href="https://register-time-matters.vercel.app/editHospital"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-emerald-600 hover:text-emerald-700 font-medium text-sm flex items-center justify-center gap-1.5 hover:underline transition-all"

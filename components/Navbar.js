@@ -114,7 +114,7 @@ function Navbar() {
                 { href: '/qr-codes', label: 'QR codes' },
                 { href: '/Services', label: 'Services' },
                 { href: '/owner', label: 'D.r Chamber' },
-                { href: 'https://www.register.time-matters.app/editHospital', label: 'Manage Hospital' },
+                { href: 'https://register-time-matters.vercel.app/editHospital', label: 'Manage Hospital' },
                 { href: '/hospitals', label: 'Select Hospital' }
             ],
             theme: {
