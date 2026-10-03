@@ -9,9 +9,28 @@ export async function POST(req) {
   try {
     const text = await req.text();
     const params = new URLSearchParams(text);
+
+    // Log ALL incoming params for debugging
+    const allParams = {};
+    for (const [key, value] of params.entries()) {
+      allParams[key] = value;
+    }
+    console.log('Twilio Webhook received params:', JSON.stringify(allParams));
+
     const body = params.get('Body')?.trim() || '';
     const from = params.get('From') || ''; // e.g., "whatsapp:+919876543210"
-    
+
+    console.log('Parsed - Body:', body, '| From:', from);
+
+    // Guard: if From is missing, we can't reply
+    if (!from) {
+      console.error('Webhook Error: Missing From field. All params:', JSON.stringify(allParams));
+      return NextResponse.json({ error: 'Missing From field' }, { status: 400 });
+    }
+
+    // Ensure 'from' has the whatsapp: prefix for reply
+    const toNumber = from.startsWith('whatsapp:') ? from : `whatsapp:${from}`;
+
     // Connect to database
     await connectdb();
 
@@ -26,6 +45,9 @@ export async function POST(req) {
     const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
     const accountSid = process.env.TWILIO_ACCOUNT_SID;
     const authToken = process.env.TWILIO_AUTH_TOKEN;
+
+    console.log('Twilio config - accountSid:', accountSid ? 'SET' : 'MISSING', '| authToken:', authToken ? 'SET' : 'MISSING', '| phoneNumber:', twilioPhoneNumber || 'MISSING');
+
     const client = twilio(accountSid, authToken);
 
     const baseUrl = process.env.NEXT_PUBLIC_API_HOST || 'http://localhost:3000';
@@ -38,7 +60,7 @@ export async function POST(req) {
       await client.messages.create({
         body: `Hello! We couldn't find a hospital with the code "${body}". Please check the code and try again.\n\n🚀 Powered by Time-Matters`,
         from: `whatsapp:${twilioPhoneNumber}`,
-        to: from
+        to: toNumber
       });
       return NextResponse.json({ success: true });
     }
@@ -57,7 +79,7 @@ export async function POST(req) {
       await client.messages.create({
         body: msg,
         from: `whatsapp:${twilioPhoneNumber}`,
-        to: from
+        to: toNumber
       });
     } else {
       // Patient EXISTS
@@ -96,7 +118,7 @@ export async function POST(req) {
       await client.messages.create({
         body: msg,
         from: `whatsapp:${twilioPhoneNumber}`,
-        to: from
+        to: toNumber
       });
     }
 
