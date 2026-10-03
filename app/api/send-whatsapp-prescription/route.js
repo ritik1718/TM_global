@@ -6,9 +6,8 @@ import { Hospitals } from '@/models/HospForm';
 
 export const POST = withAuth(async (req, context) => {
   try {
-    const apiKeySid = process.env.TWILIO_ACCOUNT_SID;   // SK...
-    const apiSecret = process.env.TWILIO_AUTH_TOKEN;    // hpXY...
-    const accountSid = process.env.TWILIO_MAIN_ACCOUNT_SID || 'ACde90f75a49e80cd615039e9d32e2b9f6'; // AC...
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;   // AC...
+    const authToken = process.env.TWILIO_AUTH_TOKEN;      // main auth token
     const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
 
     if (accountSid && !accountSid.startsWith('AC')) {
@@ -46,7 +45,7 @@ export const POST = withAuth(async (req, context) => {
         formattedPhone = '91' + formattedPhone;
     }
 
-    const client = twilio(apiKeySid, apiSecret, { accountSid });
+    const client = twilio(accountSid, authToken);
     const message = await client.messages.create({
       contentSid: process.env.TWILIO_PRESCRIPTION_TEMPLATE_SID,
       from: `whatsapp:${twilioPhoneNumber}`,
