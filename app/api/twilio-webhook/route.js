@@ -18,7 +18,7 @@ export async function POST(req) {
     console.log('Twilio Webhook received params:', JSON.stringify(allParams));
 
     const body = params.get('Body')?.trim() || '';
-    const from = params.get('From') || ''; // e.g., "whatsapp:+919876543210"
+    const from = params.get('From') || params.get('Author') || ''; // handles both standard and Conversations webhooks
 
     console.log('Parsed - Body:', body, '| From:', from);
 
@@ -26,12 +26,35 @@ export async function POST(req) {
 
     // Guard: if From is missing, return empty TwiML
     if (!from) {
-      console.error('Webhook Error: Missing From field. All params:', JSON.stringify(allParams));
+      console.error('Webhook Error: Missing From/Author field. All params:', JSON.stringify(allParams));
       return new NextResponse(twiml.toString(), {
         headers: { 'Content-Type': 'text/xml' },
         status: 200,
       });
     }
+
+    // Helper to send message via REST API in parallel (backup method)
+    const sendRestMessage = async (replyText) => {
+      try {
+        const accountSid = process.env.TWILIO_ACCOUNT_SID;
+        const authToken = process.env.TWILIO_AUTH_TOKEN;
+        const rawPhone = process.env.TWILIO_PHONE_NUMBER || '+19706496265';
+        const cleanPhone = rawPhone.replace(/^whatsapp:/i, '').trim();
+
+        if (accountSid && authToken) {
+          const client = twilio(accountSid, authToken);
+          const toNumber = from.startsWith('whatsapp:') ? from : `whatsapp:${from}`;
+          await client.messages.create({
+            body: replyText,
+            from: `whatsapp:${cleanPhone}`,
+            to: toNumber,
+          });
+          console.log('REST API message dispatched successfully to', toNumber);
+        }
+      } catch (e) {
+        console.error('REST API dispatch notice (TwiML will cover):', e.message);
+      }
+    };
 
     // Connect to database
     await connectdb();
@@ -50,8 +73,9 @@ export async function POST(req) {
     const hospital = await HospitalData.findOne({ HospCode: hospCode }).populate('hospitalDetails').populate('customers');
     
     if (!hospital) {
-      // Not a valid hospcode or hospital doesn't exist
-      twiml.message(`Hello! We couldn't find a hospital with the code "${body}". Please check the code and try again.\n\n🚀 Powered by Time-Matters`);
+      const msg = `Hello! We couldn't find a hospital with the code "${body}". Please check the code and try again.\n\n🚀 Powered by Time-Matters`;
+      twiml.message(msg);
+      await sendRestMessage(msg);
       return new NextResponse(twiml.toString(), {
         headers: { 'Content-Type': 'text/xml' },
         status: 200,
@@ -68,6 +92,7 @@ export async function POST(req) {
       const registerUrl = `${baseUrl}/hospitals/${hospCode}`;
       const msg = `*Welcome to ${hospitalName}!* 🏥\n\nWe couldn't find a registered profile for your phone number.\n\nPlease register below to book appointments and access your medical records:\n\n🔗 *Registration Link:*\n${registerUrl}\n\n🚀 _Seamlessly Managed & Powered by Time-Matters_`;
       twiml.message(msg);
+      await sendRestMessage(msg);
     } else {
       // Patient EXISTS
       const dashboardUrl = `${baseUrl}/hospitals/patientprofile-redirect/${hospCode}`;
@@ -102,6 +127,7 @@ export async function POST(req) {
 
       const msg = `*Welcome back to ${hospitalName}, ${customer.name}!* 🎉\n\nHere is your secure medical access:\n\n🔗 *Patient Dashboard:*\n${dashboardUrl}${appointmentInfo}${prescriptionInfo}\n\n🚀 _Seamlessly Managed & Powered by Time-Matters_\n_"Because your health, and your time, matters."_`;
       twiml.message(msg);
+      await sendRestMessage(msg);
     }
 
     return new NextResponse(twiml.toString(), {
