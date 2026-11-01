@@ -197,7 +197,7 @@ export default function HospitalSearch() {
 
                 if (response.ok && result.success) {
                     // ✅ Update hook state + localStorage + JWT in one call → Navbar re-renders instantly
-                    await updateHospCode(code, hospital.Hospitalname);
+                    await updateHospCode(code, hospital.Hospitalname, hospital);
                     toast.success(`Hospital selected!`);
 
                     if (pendingRedirectRole) {
@@ -211,7 +211,7 @@ export default function HospitalSearch() {
                 }
             } else {
                 // Guest: still update hook so Navbar reacts
-                await updateHospCode(code, hospital.Hospitalname);
+                await updateHospCode(code, hospital.Hospitalname, hospital);
                 toast.success(`Hospital selected!`);
 
                 if (pendingRedirectRole) {

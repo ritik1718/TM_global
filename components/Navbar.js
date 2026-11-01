@@ -8,8 +8,13 @@ import { useHospCode } from '@/app/lib/hooks/useHospCode';
 
 function Navbar() {
     const { data: session } = useSession();
-    const { hospCode } = useHospCode();  // ✅ Fixed: hospCode (not hospcode)
+    const { hospCode, hospitalName, hospitalLogo, hospitalData, isLoading: hospLoading } = useHospCode();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     // Prevent body scroll when mobile menu is open
     useEffect(() => {
@@ -23,11 +28,18 @@ function Navbar() {
         };
     }, [menuOpen]);
 
-    const [hospitalInfo, setHospitalInfo] = useState({
-        logoUrl: null,
-        name: null,
-        loading: true,
-    });
+
+    // Use hospital data and logo directly from useHospCode (cached in browser & Redis)
+    const hospitalInfo = useMemo(() => {
+        const logo = hospitalLogo || hospitalData?.logo?.url || null;
+        return {
+            logoUrl: logo,
+            name: hospitalName || hospitalData?.Hospitalname || 'HealthCareHub',
+            loading: hospLoading && !hospitalLogo && !hospitalData
+        };
+    }, [hospitalLogo, hospitalData, hospitalName, hospLoading]);
+
+
 
     // Move all config objects inside the component with useMemo
     const configs = useMemo(() => {
@@ -127,52 +139,6 @@ function Navbar() {
         return { guestConfig, patientConfig, doctorConfig, technicianConfig, receptionistConfig, adminConfig, pharmacistConfig };
     }, [hospCode]);
 
-    // ✅ Updated: Fetch hospital info when hospCode changes
-    useEffect(() => {
-        const fetchHospitalInfo = async () => {
-            try {
-                // Set loading state
-                setHospitalInfo(prev => ({ ...prev, loading: true }));
-
-                // If no hospCode, use defaults
-                if (!hospCode) {
-                    console.log("HospCode is not defined, using defaults.");
-                    setHospitalInfo({
-                        logoUrl: '/LOGO Original.png',
-                        name: 'HealthCareHub',
-                        loading: false
-                    });
-                    return;
-                }
-
-                // Fetch hospital data using hospCode
-                const res = await fetch(`/api/get-logo-name/${hospCode}`);
-
-                if (!res.ok) {
-                    throw new Error('Failed to fetch hospital data');
-                }
-
-                const data = await res.json();
-
-                setHospitalInfo({
-                    logoUrl: data.logo?.url || '/LOGO Original.png',
-                    name: data.Hospitalname || 'HealthCareHub',
-                    loading: false,
-                });
-
-            } catch (error) {
-                console.error("Error fetching hospital info:", error);
-                setHospitalInfo({
-                    logoUrl: '/LOGO Original.png',
-                    name: 'HealthCareHub',
-                    loading: false,
-                });
-            }
-        };
-
-        fetchHospitalInfo();
-    }, [hospCode]);
-
     const { links: navLinks, theme, roleLabel } = useMemo(() => {
         const role = session?.user?.role;
         if (role === 'admin') return configs.adminConfig;
@@ -184,8 +150,8 @@ function Navbar() {
         return configs.guestConfig;
     }, [session, configs]);
 
-    // Minimal navbar for when no hospital is selected (matches hospitals page design)
-    if (!hospCode) {
+    // Minimal navbar during SSR / initial hydration or when no hospital is selected
+    if (!mounted || !hospCode) {
         return (
             <>
                 <header className="sticky top-0 z-[50] w-full bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm transition-all">
@@ -343,15 +309,24 @@ function Navbar() {
                         <Link href="/" className="flex-shrink-0">
                             {hospitalInfo.loading ? (
                                 <div className="h-10 w-24 sm:h-12 sm:w-32 rounded-xl bg-slate-200 animate-pulse"></div>
-                            ) : (
+                            ) : hospitalInfo.logoUrl ? (
                                 <Image
-                                    className="h-10 w-24 sm:h-12 sm:w-32 rounded-xl object-contain transition-transform hover:scale-105"
+                                    className="h-10 w-auto max-h-11 sm:h-12 sm:w-auto max-w-[160px] rounded-xl object-contain transition-transform hover:scale-105"
                                     src={hospitalInfo.logoUrl}
-                                    width={128}
+                                    width={140}
                                     height={48}
-                                    alt="Hospital Logo"
+                                    alt={hospitalInfo.name || "Hospital Logo"}
                                     priority
                                 />
+                            ) : (
+                                <div className="flex items-center gap-2.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100/60 transition-all">
+                                    <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                                        {(hospitalInfo.name || 'H').charAt(0)}
+                                    </div>
+                                    <span className="font-extrabold text-sm text-slate-800 max-w-[180px] truncate">
+                                        {hospitalInfo.name || 'HealthCareHub'}
+                                    </span>
+                                </div>
                             )}
                         </Link>
                     </div>

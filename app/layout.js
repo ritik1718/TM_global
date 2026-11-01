@@ -21,8 +21,8 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
+    <html lang="en" suppressHydrationWarning>
+      <body className={inter.className} suppressHydrationWarning>
         <SessionWrapper>
         <Navbar/>
       <div className="min-h-[89vh] bg-white">
