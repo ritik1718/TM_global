@@ -199,7 +199,7 @@ export default function HospitalSearch() {
                     // ✅ Update hook state + localStorage + JWT in one call → Navbar re-renders instantly
                     await updateHospCode(code, hospital.Hospitalname);
                     toast.success(`Hospital selected!`);
-                    
+
                     if (pendingRedirectRole) {
                         executeRedirect(pendingRedirectRole, code);
                     } else {
@@ -213,7 +213,7 @@ export default function HospitalSearch() {
                 // Guest: still update hook so Navbar reacts
                 await updateHospCode(code, hospital.Hospitalname);
                 toast.success(`Hospital selected!`);
-                
+
                 if (pendingRedirectRole) {
                     executeRedirect(pendingRedirectRole, code);
                 } else {
@@ -388,144 +388,144 @@ export default function HospitalSearch() {
     const HospitalCard = ({ hospital, showDistance = false }) => {
         const [isExpanded, setIsExpanded] = useState(false);
         const estDate = hospital.dateOfEstablishment ? new Date(hospital.dateOfEstablishment).getFullYear() : 'N/A';
-        
+
         return (
-        <div className="group bg-white rounded-2xl border border-gray-200 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-300 overflow-visible relative flex flex-col h-full">
-            
-            {/* ---- Top Core Info (Always Visible) ---- */}
-            <div className="p-4 sm:p-5 bg-white relative z-20 rounded-2xl">
-                <div className="flex gap-3 sm:gap-4 mb-3">
-                    {/* Logo */}
-                    <div className="flex-shrink-0">
-                        {hospital.logo?.url ? (
-                            <img src={hospital.logo.url} alt={hospital.Hospitalname} className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-gray-100 shadow-sm" />
-                        ) : (
-                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-emerald-50 flex items-center justify-center border border-emerald-100 shadow-sm">
-                                <span className="text-xl sm:text-2xl">🏥</span>
+            <div className="group bg-white rounded-2xl border border-gray-200 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-300 overflow-visible relative flex flex-col h-full">
+
+                {/* ---- Top Core Info (Always Visible) ---- */}
+                <div className="p-4 sm:p-5 bg-white relative z-20 rounded-2xl">
+                    <div className="flex gap-3 sm:gap-4 mb-3">
+                        {/* Logo */}
+                        <div className="flex-shrink-0">
+                            {hospital.logo?.url ? (
+                                <img src={hospital.logo.url} alt={hospital.Hospitalname} className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-gray-100 shadow-sm" />
+                            ) : (
+                                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-emerald-50 flex items-center justify-center border border-emerald-100 shadow-sm">
+                                    <span className="text-xl sm:text-2xl">🏥</span>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Basic Info */}
+                        <div className="flex-1 min-w-0">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
+                                <h3 className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors line-clamp-1 text-base sm:text-lg">
+                                    {hospital.Hospitalname}
+                                </h3>
+                                {showDistance && hospital.distance && (
+                                    <span className="self-start sm:self-auto inline-flex flex-shrink-0 bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase border border-blue-100">
+                                        {hospital.distance.toFixed(1)} km
+                                    </span>
+                                )}
                             </div>
-                        )}
+
+                            <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider ${hospital.HospType === 'Government' ? 'bg-blue-50 text-blue-700' : hospital.HospType === 'Private' ? 'bg-purple-50 text-purple-700' : 'bg-orange-50 text-orange-700'}`}>
+                                    {hospital.HospType}
+                                </span>
+                                {hospital.HospCode && (
+                                    <span className="text-[9px] sm:text-[10px] text-gray-400 font-mono bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">
+                                        #{hospital.HospCode}
+                                    </span>
+                                )}
+                            </div>
+
+                            <p className="text-[13px] text-gray-500 line-clamp-1 flex items-center gap-1.5 leading-tight">
+                                <svg className="w-3.5 h-3.5 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                {hospital.city}, {hospital.state}
+                            </p>
+                        </div>
                     </div>
 
-                    {/* Basic Info */}
-                    <div className="flex-1 min-w-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
-                            <h3 className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors line-clamp-1 text-base sm:text-lg">
-                                {hospital.Hospitalname}
-                            </h3>
-                            {showDistance && hospital.distance && (
-                                <span className="self-start sm:self-auto inline-flex flex-shrink-0 bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase border border-blue-100">
-                                    {hospital.distance.toFixed(1)} km
-                                </span>
+                    {/* Primary Action Button (Always Visible) */}
+                    <div className="flex items-center justify-between mt-3 sm:mt-4">
+                        <button
+                            onClick={() => handleSelectHospital(hospital)}
+                            disabled={selectingHospitalId === (hospital._id || hospital.HospCode) || sessionStatus === 'loading'}
+                            className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100"
+                        >
+                            {selectingHospitalId === (hospital._id || hospital.HospCode) ? (
+                                <>
+                                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    Connecting...
+                                </>
+                            ) : (
+                                'Select Hospital'
                             )}
-                        </div>
+                        </button>
 
-                        <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] sm:text-[10px] uppercase font-bold tracking-wider ${hospital.HospType === 'Government' ? 'bg-blue-50 text-blue-700' : hospital.HospType === 'Private' ? 'bg-purple-50 text-purple-700' : 'bg-orange-50 text-orange-700'}`}>
-                                {hospital.HospType}
-                            </span>
-                            {hospital.HospCode && (
-                                <span className="text-[9px] sm:text-[10px] text-gray-400 font-mono bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">
-                                    #{hospital.HospCode}
-                                </span>
-                            )}
-                        </div>
+                        {/* Mobile toggle & Desktop hover hint */}
+                        <button
+                            onClick={() => setIsExpanded(!isExpanded)}
+                            className="lg:hidden ml-3 inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 rounded-xl border border-gray-200 transition-colors shrink-0"
+                        >
+                            {isExpanded ? 'Less' : 'More'} Info
+                            <svg className={`w-4 h-4 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+                        </button>
 
-                        <p className="text-[13px] text-gray-500 line-clamp-1 flex items-center gap-1.5 leading-tight">
-                            <svg className="w-3.5 h-3.5 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                            {hospital.city}, {hospital.state}
-                        </p>
+                        <span className="hidden lg:flex items-center text-xs font-semibold text-emerald-600/70 group-hover:opacity-0 transition-opacity whitespace-nowrap px-2">
+                            Hover for info <svg className="w-3.5 h-3.5 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+                        </span>
                     </div>
                 </div>
 
-                {/* Primary Action Button (Always Visible) */}
-                <div className="flex items-center justify-between mt-3 sm:mt-4">
-                    <button
-                        onClick={() => handleSelectHospital(hospital)}
-                        disabled={selectingHospitalId === (hospital._id || hospital.HospCode) || sessionStatus === 'loading'}
-                        className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100"
-                    >
-                        {selectingHospitalId === (hospital._id || hospital.HospCode) ? (
-                            <>
-                                <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                Connecting...
-                            </>
-                        ) : (
-                            'Select Hospital'
-                        )}
-                    </button>
-
-                    {/* Mobile toggle & Desktop hover hint */}
-                    <button 
-                        onClick={() => setIsExpanded(!isExpanded)} 
-                        className="lg:hidden ml-3 inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 rounded-xl border border-gray-200 transition-colors shrink-0"
-                    >
-                        {isExpanded ? 'Less' : 'More'} Info
-                        <svg className={`w-4 h-4 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
-                    </button>
-                    
-                    <span className="hidden lg:flex items-center text-xs font-semibold text-emerald-600/70 group-hover:opacity-0 transition-opacity whitespace-nowrap px-2">
-                        Hover for info <svg className="w-3.5 h-3.5 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
-                    </span>
-                </div>
-            </div>
-
-            {/* ---- Expanded / Hover Details ---- */}
-            <div className={`
+                {/* ---- Expanded / Hover Details ---- */}
+                <div className={`
                 ${isExpanded ? 'max-h-[500px] opacity-100 border-t border-gray-100' : 'max-h-0 opacity-0'} 
                 lg:absolute lg:top-[90%] lg:left-0 lg:w-full lg:z-30 lg:shadow-xl lg:rounded-b-2xl lg:border-t-0 lg:-mt-[1px]
                 lg:group-hover:top-full lg:group-hover:px-0 lg:group-hover:max-h-[500px] lg:group-hover:opacity-100 lg:group-hover:border-t lg:group-hover:border-gray-200
                 transition-all duration-300 ease-in-out bg-gray-50/95 backdrop-blur-sm overflow-hidden
             `}>
-                <div className="p-4 sm:p-5 pt-3">
-                    {/* Extra Details Grid */}
-                    <div className="grid grid-cols-2 gap-y-3 gap-x-4 mb-4 text-sm">
-                        <div className="col-span-2 text-gray-600 text-[11px] sm:text-xs">
-                            <span className="font-semibold text-gray-900 block mb-0.5">Location</span>
-                            {hospital.localaddress}, {hospital.city}, {hospital.state} - {hospital.pinCode}
-                        </div>
-                        
-                        {(hospital.email || hospital.phone) && (
+                    <div className="p-4 sm:p-5 pt-3">
+                        {/* Extra Details Grid */}
+                        <div className="grid grid-cols-2 gap-y-3 gap-x-4 mb-4 text-sm">
+                            <div className="col-span-2 text-gray-600 text-[11px] sm:text-xs">
+                                <span className="font-semibold text-gray-900 block mb-0.5">Location</span>
+                                {hospital.localaddress}, {hospital.city}, {hospital.state} - {hospital.pinCode}
+                            </div>
+
+                            {(hospital.email || hospital.phone) && (
+                                <div className="col-span-2 sm:col-span-1">
+                                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Contact</span>
+                                    {hospital.phone && <div className="text-gray-700 font-medium text-xs flex items-center gap-1.5"><svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>{hospital.phone}</div>}
+                                    {hospital.email && <div className="text-gray-500 text-xs truncate lg:max-w-[150px]" title={hospital.email}>{hospital.email}</div>}
+                                </div>
+                            )}
+
                             <div className="col-span-2 sm:col-span-1">
-                                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Contact</span>
-                                {hospital.phone && <div className="text-gray-700 font-medium text-xs flex items-center gap-1.5"><svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>{hospital.phone}</div>}
-                                {hospital.email && <div className="text-gray-500 text-xs truncate lg:max-w-[150px]" title={hospital.email}>{hospital.email}</div>}
+                                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Establish Year</span>
+                                <div className="text-gray-700 font-medium text-xs">{estDate}</div>
                             </div>
-                        )}
 
-                        <div className="col-span-2 sm:col-span-1">
-                            <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Establish Year</span>
-                            <div className="text-gray-700 font-medium text-xs">{estDate}</div>
+                            {hospital.landingPage?.headline && (
+                                <div className="col-span-2 bg-emerald-100/50 rounded-lg p-3 mt-1 border border-emerald-100">
+                                    <p className="text-xs font-medium text-emerald-800 italic">"{hospital.landingPage.headline}"</p>
+                                </div>
+                            )}
                         </div>
 
-                        {hospital.landingPage?.headline && (
-                            <div className="col-span-2 bg-emerald-100/50 rounded-lg p-3 mt-1 border border-emerald-100">
-                                <p className="text-xs font-medium text-emerald-800 italic">"{hospital.landingPage.headline}"</p>
-                            </div>
-                        )}
-                    </div>
+                        {/* Secondary Action Buttons */}
+                        <div className="flex items-center gap-2">
+                            {hospital.location?.coordinates && (
+                                <a href={`https://www.google.com/maps/dir/?api=1&destination=${hospital.location.coordinates[1]},${hospital.location.coordinates[0]}`}
+                                    target="_blank" rel="noopener noreferrer"
+                                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold transition-all shadow-sm">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                    Map
+                                </a>
+                            )}
 
-                    {/* Secondary Action Buttons */}
-                    <div className="flex items-center gap-2">
-                        {hospital.location?.coordinates && (
-                            <a href={`https://www.google.com/maps/dir/?api=1&destination=${hospital.location.coordinates[1]},${hospital.location.coordinates[0]}`}
-                                target="_blank" rel="noopener noreferrer"
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold transition-all shadow-sm">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                Map
-                            </a>
-                        )}
-
-                        {hospital.phone && (
-                            <a href={`tel:${hospital.phone}`}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-green-400 hover:bg-green-50 hover:text-green-700 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold transition-all shadow-sm">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
-                                Call
-                            </a>
-                        )}
+                            {hospital.phone && (
+                                <a href={`tel:${hospital.phone}`}
+                                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white border border-gray-300 hover:border-green-400 hover:bg-green-50 hover:text-green-700 text-gray-700 rounded-xl px-3 py-2 text-xs font-bold transition-all shadow-sm">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+                                    Call
+                                </a>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
         );
     };
     return (
@@ -536,7 +536,7 @@ export default function HospitalSearch() {
             {showGate && (
                 <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 transition-all duration-300">
                     {/* Cross Button */}
-                    <button 
+                    <button
                         onClick={() => setShowGate(false)}
                         className="absolute top-6 right-6 text-slate-400 hover:text-white p-2.5 bg-slate-900/50 hover:bg-slate-900 rounded-full transition-all border border-slate-800"
                         title="Close"
@@ -554,7 +554,7 @@ export default function HospitalSearch() {
                         {/* Profiles Row */}
                         <div className="flex flex-row flex-wrap justify-center gap-6 sm:gap-10 mb-12">
                             {/* Patient Profile */}
-                            <button 
+                            <button
                                 onClick={() => executeRedirect('patient')}
                                 className="group flex flex-col items-center focus:outline-none"
                             >
@@ -567,7 +567,7 @@ export default function HospitalSearch() {
                             </button>
 
                             {/* Staff Profile */}
-                            <button 
+                            <button
                                 onClick={() => executeRedirect('staff')}
                                 className="group flex flex-col items-center focus:outline-none"
                             >
@@ -580,7 +580,7 @@ export default function HospitalSearch() {
                             </button>
 
                             {/* Explore Page Profile */}
-                            <button 
+                            <button
                                 onClick={() => setShowGate(false)}
                                 className="group flex flex-col items-center focus:outline-none"
                             >
@@ -649,7 +649,7 @@ export default function HospitalSearch() {
                         <div className="flex shadow-sm rounded-full border border-gray-300 overflow-visible bg-white focus-within:border-emerald-500 focus-within:ring-1 focus-within:ring-emerald-500 transition-all z-20 relative">
                             {/* Category Dropdown */}
                             <div className="relative border-r border-gray-300 bg-gray-50 flex items-center rounded-l-full w-[85px] sm:w-auto shrink-0 transition-all">
-                                <select 
+                                <select
                                     value={searchCategory}
                                     onChange={(e) => {
                                         setSearchCategory(e.target.value);
@@ -727,9 +727,9 @@ export default function HospitalSearch() {
                             {/* Search Button */}
                             <button
                                 onClick={() => {
-                                    if(searchCategory === 'name') searchByName();
-                                    else if(searchCategory === 'pincode') searchByPincode();
-                                    else if(searchCategory === 'city') searchByCity();
+                                    if (searchCategory === 'name') searchByName();
+                                    else if (searchCategory === 'pincode') searchByPincode();
+                                    else if (searchCategory === 'city') searchByCity();
                                     setShowSuggestions(false);
                                 }}
                                 className="bg-gray-50 hover:bg-gray-100 border-l border-gray-300 w-12 sm:w-16 sm:px-0 py-2.5 sm:py-3 transition-colors flex items-center justify-center text-gray-600 rounded-r-full shrink-0"
@@ -907,8 +907,8 @@ export default function HospitalSearch() {
                 {/* Subtle Register Link at Bottom */}
                 <div className="mt-12 pt-8 border-t border-gray-200 text-center flex flex-col items-center justify-center">
                     <p className="text-gray-500 text-sm mb-2">Are you a healthcare provider?</p>
-                    <a 
-                        href="https://register-time-matters.vercel.app/Register"
+                    <a
+                        href="https://register.time-matters.fit/Register"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-emerald-600 hover:text-emerald-700 font-medium text-sm flex items-center justify-center gap-1.5 hover:underline transition-all"
